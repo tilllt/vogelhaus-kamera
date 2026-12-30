@@ -20,6 +20,9 @@
   .warn { background: #2a2312; border-color: #6b5a1e; }
   ol, ul { padding-left: 22px; }
   li { margin: 6px 0; }
+  table.wire { border-collapse: collapse; margin: 8px 0 8px 22px; }
+  table.wire th, table.wire td { border: 1px solid #2a3844; padding: 4px 12px; text-align: left; }
+  table.wire th { background: #131a21; }
   code { background: #101820; border: 1px solid #2a3844; border-radius: 6px; padding: 1px 6px; font-size: 0.95em; }
   a { color: #6fc2ff; }
   esp-web-install-button { display: inline-block; margin-top: 6px; }
@@ -39,15 +42,30 @@
 
   <div class="box warn">
     <strong>Was du brauchst:</strong> einen Computer mit <strong>Chrome</strong> oder <strong>Edge</strong>
-    (Firefox und Handys können das nicht), ein USB-Datenkabel und den ESP32-CAM mit USB-Adapter.
-    Die Seite muss über <code>https://</code> oder <code>localhost</code> geöffnet sein.
+    (Firefox und Handys können das nicht) und einen <strong>USB-Adapter für den ESP32-CAM</strong>, denn
+    das Board selbst hat keine USB-Buchse. Die Seite muss über <code>https://</code> oder
+    <code>localhost</code> geöffnet sein.
   </div>
 
   <h2>1. Vorbereiten</h2>
+  <p>Es gibt zwei passende Adapter:</p>
+  <ul>
+    <li><strong>ESP32-CAM-MB</strong> – kleine Steck-Platine mit micro-USB-Buchse (oft „ESP32-CAM mit USB-Adapter“).
+      Den ESP32-CAM dort hineindrücken und die Platine mit einem USB-Datenkabel an den Computer stecken.
+      Manche haben einen <span class="pin">IO0</span>-Knopf: den beim Verbinden gedrückt halten, bis das Aufspielen losgeht.</li>
+    <li><strong>USB-Seriell-Wandler</strong> (FTDI, CH340 oder CP2102, 3,3 V) mit vier Drähten:</li>
+  </ul>
+  <table class="wire">
+    <tr><th>Adapter</th><th>ESP32-CAM</th></tr>
+    <tr><td>5V</td><td>5V</td></tr>
+    <tr><td>GND</td><td>GND</td></tr>
+    <tr><td>TXD</td><td>U0R (RX)</td></tr>
+    <tr><td>RXD</td><td>U0T (TX)</td></tr>
+  </table>
   <ol>
-    <li>Stecke den ESP32-CAM an den USB-Adapter und den Adapter an den Computer.</li>
+    <li>Verbinde den ESP32-CAM wie beschrieben mit dem Computer.</li>
     <li>Beim ESP32-CAM gibt es keinen Knopf für den Programmiermodus: Verbinde <span class="pin">IO0</span> mit <span class="pin">GND</span> (ein kurzes Kabel als Brücke).</li>
-    <li>Drücke einmal kurz <span class="pin">RST</span> (Reset) und lasse die Brücke <span class="pin">IO0–GND</span> so lange dran, bis das Aufspielen fertig ist.</li>
+    <li>Starte das Board neu: kurz <span class="pin">RST</span> drücken (falls vorhanden) oder den Strom kurz ab- und wieder anstecken – <strong>während die Brücke steckt</strong>. Die Brücke bleibt dran, bis das Aufspielen fertig ist.</li>
   </ol>
 
   <h2>2. Aufspielen</h2>
@@ -55,7 +73,9 @@
   <div class="box">
     <esp-web-install-button manifest="manifest.json"></esp-web-install-button>
     <p class="klein">Der Knopf heißt je nach Sprache „Connect“ / „Install“ / „Verbinden“.
-    Falls dein Browser das nicht kann, sagt der Knopf das – nimm dann Chrome oder Edge auf einem Computer.</p>
+    Falls dein Browser das nicht kann, sagt der Knopf das – nimm dann Chrome oder Edge auf einem Computer.
+    Dein USB-Adapter wird meist als „USB-Seriell“, „CH340“ oder „CP2102“ im Auswahlfenster angezeigt.
+    Fehlt er dort, fehlt dem Computer der Treiber des Adapter-Chips (beim ESP32-CAM-MB oft CH340).</p>
   </div>
 
   <h2>3. Fertig einrichten (WLAN-Seite)</h2>

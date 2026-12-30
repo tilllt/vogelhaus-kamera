@@ -78,9 +78,23 @@ So schaltest du es ein: In der `config.h` `#define KAMERA_BEWEGUNG 1` setzen. In
 
 Du brauchst kein Arduino-Programm auf dem Computer. Die Aufspiel-Seite gibt es im Internet: **https://tilllt.github.io/vogelhaus-kamera/** – und genauso auf deinem großen Server unter `https://<dein-server>/flasher`.
 
+**Der ESP32-CAM hat keine USB-Buchse.** Zum Aufspielen brauchst du einen Adapter auf USB. Es gibt zwei Sorten:
+
+- **ESP32-CAM-MB**: eine kleine Steck-Platine mit micro-USB-Buchse (oft „ESP32-CAM mit USB-Adapter“ gekauft). ESP32-CAM einfach hineindrücken. Manche haben einen kleinen IO0-Knopf: den beim Verbinden gedrückt halten, bis das Aufspielen beginnt.
+- **USB-Seriell-Wandler** (FTDI, CH340 oder CP2102, 3,3 V) mit vier Drähten:
+
+  | Adapter | ESP32-CAM |
+  |---|---|
+  | 5V | 5V |
+  | GND | GND |
+  | TXD | U0R (RX) |
+  | RXD | U0T (TX) |
+
+Dazu eine Brücke von **IO0** nach **GND** legen (IO0 ist einer der Anschlusspins am Board; GND steht meist direkt daneben). Hat dein Board einen **RST**-Knopf, kurz drücken – sonst einfach den Strom kurz abziehen und wieder anstecken.
+
 1. Öffne die Seite auf einem Computer mit **Chrome** oder **Edge** (das klappt nur dort).
-2. Verbinde den ESP32-CAM mit dem USB-Adapter und mache eine Brücke von **IO0** nach **GND**. Drücke kurz **RST** und lasse die Brücke dran.
-3. Auf der Seite **Verbinden** anklicken, im Fenster den USB-Anschluss auswählen und warten, bis das Aufspielen fertig ist.
+2. Verbinde den ESP32-CAM wie oben, lege die Brücke **IO0–GND** und starte ihn neu (RST drücken oder Strom kurz weg). Die Brücke bleibt dran, bis das Aufspielen fertig ist.
+3. Auf der Seite **Verbinden** anklicken, im Fenster den USB-Anschluss auswählen (heißt oft „USB-Seriell“ oder „CH340“/„CP2102“) und warten, bis das Aufspielen fertig ist.
 4. Brücke wegnehmen und den ESP32-CAM neu starten (Reset oder kurz vom Strom).
 5. Mit dem Handy oder Computer das WLAN **Vogelhaus-Setup** suchen und verbinden (es ist offen). Dann im Browser `http://192.168.4.1` öffnen.
 6. Auf der Einrichtungsseite ausfüllen: WLAN aus der Liste (2,4 GHz!), WLAN-Passwort, Server-Adresse, Name vom Vogelhaus und wie die Kamera auslösen soll (Zeitauslöser / Bewegungsmelder / Kamera-Bewegungssuche). **Speichern** drücken.

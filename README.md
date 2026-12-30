@@ -11,7 +11,7 @@ versteht (mit einem Erwachsenen für Strom und Werkzeug):
 
 ➡️ **Live-Instanz:** [vogelhaus.n0ne.de](https://vogelhaus.n0ne.de) (Anmeldung über `auth.n0ne.de`; Betriebsbeschreibung in [`deploy/n0ne-vps.md`](deploy/n0ne-vps.md))
 
-➡️ **Webflasher (im Browser aufspielen, ohne Arduino):** [tilllt.github.io/vogelhaus-kamera](https://tilllt.github.io/vogelhaus-kamera/) – veröffentlicht als GitHub-Pages-Seite direkt aus diesem Repo (`.github/workflows/pages.yml`), ohne Anmeldung. Alternativ liefert der Go-Server dieselbe Seite unter `https://<server>/flasher`.
+➡️ **Webflasher (im Browser aufspielen, ohne Arduino):** [tilllt.github.io/vogelhaus-kamera](https://tilllt.github.io/vogelhaus-kamera/) – veröffentlicht als GitHub-Pages-Seite direkt aus diesem Repo (`.github/workflows/pages.yml`), ohne Anmeldung. Alternativ liefert der Go-Server dieselbe Seite unter `https://<server>/flasher`. Der ESP32-CAM hat keine USB-Buchse – zum Aufspielen braucht man den Steckadapter **ESP32-CAM-MB** oder einen **USB-Seriell-Wandler** (Verdrahtung und IO0–GND-Brücke in der Anleitung, Kapitel 2d).
 
 ## Was ist drin?
 
