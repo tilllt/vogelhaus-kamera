@@ -7,3 +7,8 @@ fotos/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Server-Laufzeitdaten
+server/data/
+server/fotos/
+deploy/.env

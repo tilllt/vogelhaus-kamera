@@ -1,0 +1,65 @@
+name: vogelhaus
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      IDP_DOMAIN: ${IDP_DOMAIN:?}
+      VOGEL_DOMAIN: ${VOGEL_DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - picoidp
+      - vogelhaus
+
+  picoidp:
+    image: harbor.rand0m.me/public/picoidp:v0.9.4
+    restart: unless-stopped
+    environment:
+      IDP_BASE_URL: https://${IDP_DOMAIN:?}
+      IDP_PASSWORD_PEPPER: ${IDP_PASSWORD_PEPPER:?}
+      IDP_KEY_ENCRYPTION_KEY: ${IDP_KEY_ENCRYPTION_KEY:?}
+      IDP_SMTP_URL: ${IDP_SMTP_URL:?}
+      IDP_MAIL_FROM: ${IDP_MAIL_FROM:-Vogelhaus <noreply@example.com>}
+      IDP_TRUSTED_PROXIES: 172.16.0.0/12
+      IDP_BOOTSTRAP_ADMIN_USERNAME: ${IDP_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      IDP_BOOTSTRAP_ADMIN_EMAIL: ${IDP_BOOTSTRAP_ADMIN_EMAIL:?}
+    volumes:
+      - picoidp_data:/data
+
+  vogelhaus:
+    build:
+      context: ../server
+    # Oder ein fertiges Abbild (Digest festnageln):
+    # image: ghcr.io/mekotools/vogelhaus-server@sha256:...
+    restart: unless-stopped
+    environment:
+      ADRESSE: ":8090"
+      BASE_URL: https://${VOGEL_DOMAIN:?}
+      DATEN_ORDNER: /data
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      OIDC_ISSUER: https://${IDP_DOMAIN:?}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?}
+      OIDC_SCOPES: "openid profile email"
+      ERLAUBTE_GRUPPEN: ${ERLAUBTE_GRUPPEN:-}
+      ADMIN_GRUPPEN: ${ADMIN_GRUPPEN:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      DEVICE_TOKEN: ${DEVICE_TOKEN:-}
+    volumes:
+      - vogelhaus_data:/data
+    depends_on:
+      - picoidp
+
+volumes:
+  picoidp_data:
+  vogelhaus_data:
+  caddy_data:
+  caddy_config:

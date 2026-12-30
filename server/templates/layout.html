@@ -1,0 +1,24 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Titel}} · Vogelhaus</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="kopf">
+  <a class="marke" href="/">Vogelhaus</a>
+  <nav>
+    <a href="/">Galerie</a>
+    {{if .Nutzer.Admin}}<a href="/verwaltung">Verwaltung</a>{{end}}
+    <form method="post" action="/abmelden" class="inline">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit" class="linkknopf" title="Abmelden">Abmelden ({{.Nutzer.Name}})</button>
+    </form>
+  </nav>
+</header>
+<main>{{template "content" .}}</main>
+<footer class="fuss">Vogelhaus-Kamera · Fotos bleiben auf diesem Server</footer>
+</body>
+</html>{{end}}

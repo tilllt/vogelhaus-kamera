@@ -343,6 +343,11 @@ software/
     config.h.example           Vorlage für deine Einstellungen
   empfaenger/
     empfaenger.py              Das Empfänger-Programm für den Computer
+server/                        Großer Server in Go (Galerie durchsuchen,
+                               Vogel-Erkennung, Anmeldung) – für Erwachsene
+deploy/                        Wie man den großen Server mit PicoIDP
+                               (Anmeldung) startet – für Erwachsene
+docs/VOGELERKENNUNG.md         Welche Dienste Vögel erkennen können
 ```
 
 Fertig? Dann viel Spaß beim Vogelbeobachten! 🐦

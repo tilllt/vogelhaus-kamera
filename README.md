@@ -2,7 +2,7 @@
 
 Eine kleine Kamera fürs Vogelhaus auf Basis eines **ESP32-CAM**: Sie macht
 automatisch ein Foto, wenn ein Vogel ans Futter kommt, schickt es per WLAN an
-einen Computer und zeigt es dort in einer Galerie an.
+einen Server und zeigt es dort in einer durchsuchbaren Galerie an.
 
 Die Anleitung ist so geschrieben, dass ein Kind ab etwa 10 Jahren sie
 versteht (mit einem Erwachsenen für Strom und Werkzeug):
@@ -15,31 +15,68 @@ versteht (mit einem Erwachsenen für Strom und Werkzeug):
 |--------|--------|
 | `ANLEITUNG.md` | Schritt-für-Schritt-Anleitung in einfacher Sprache, mit Wörterbuch, Schaltplan, Fehlersuche und Tierschutz-Hinweisen |
 | `software/esp32cam-vogelhaus/` | Sketch für die Arduino IDE (ESP32-CAM „AI Thinker“ + Bewegungsmelder HC-SR501 an GPIO 13) |
-| `software/empfaenger/` | Empfänger-Programm in Python (nur Standardbibliothek), speichert Fotos und zeigt eine Galerie im Browser |
+| `software/empfaenger/` | Kleiner Python-Empfänger für den Einstieg (nur Standardbibliothek, eine Galerie-Seite) |
+| `server/` | **Vollständiger Server in Go**: Galerie, Suche, Vogel-Erkennung per BYOK, OIDC-Anmeldung, Dockerfile |
+| `deploy/` | **Betriebsstapel** (Docker Compose) mit PicoIDP (OpenID Connect), Vogelhaus-Server und Caddy für HTTPS |
+| `docs/VOGELERKENNUNG.md` | Geprüfte Dienste zur Vogelbestimmung und wie BYOK funktioniert |
+
+## Zwei Wege
+
+**Einfach (für Kinder, ein Computer im WLAN):** Der Python-Empfänger aus
+`software/empfaenger/` genügt für den Anfang.
+
+**Richtig (für den Dauerbetrieb im Internet):** Der Go-Server aus `server/`
+mit Anmeldung über **PicoIDP**, durchsuchbarer Galerie und optionaler
+Vogel-Erkennung über einen eigenen API-Schlüssel:
+
+```
+ESP32-CAM ──POST /foto──▶ vogelhaus-Server (Go) ──▶ Galerie / Suche
+                                   │
+                                   ├──▶ BYOK: OpenAI-kompatibel oder iNaturalist
+                                   └──▶ Anmeldung über PicoIDP (OIDC)
+```
+
+Start mit dem Betriebsstapel: [`deploy/README.md`](deploy/README.md)
+Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
 
 ## Kurzüberblick Technik
 
 - **Hardware:** ESP32-CAM (AI Thinker), HC-SR501 PIR-Sensor, 5-V-Versorgung
 - **Ablauf:** PIR löst aus → ESP32-CAM wacht aus dem Tiefschlaf auf → Foto →
-  HTTP-POST an `empfaenger.py` → Galerie unter `http://<computer>:8000/`
+  HTTP-POST an den Server → Galerie
 - **Programmieren:** Arduino IDE mit dem Espressif-ESP32-Paket, Board
   „AI Thinker ESP32-CAM“, Einstellungen in `config.h` (Vorlage:
   `config.h.example`)
-- **Empfänger starten:** `python3 empfaenger.py` (Optionen: `--port`, `--ordner`)
+- **Python-Empfänger starten:** `python3 empfaenger.py` (Optionen: `--port`, `--ordner`)
+- **Go-Server:** `go test ./...`, Docker: `docker build -t vogelhaus-server ./server`
+- **OIDC:** PicoIDP `v0.9.4` im Compose-Stapel; Redirect-URI `<BASE_URL>/auth/callback`
 
 ## Getestet
 
 - `empfaenger.py` wurde mit einem echten JPEG per HTTP-POST getestet
   (Antwort 201, Datei gespeichert, Galerie zeigt das Bild).
 - Der Sketch wurde mit `arduino-cli 1.6.1` gegen `esp32:esp32` 4.0.0 für das
-  Board `esp32:esp32:esp32cam` übersetzt (1.205.438 Bytes, 38 % des
+  Board `esp32:esp32:esp32cam` übersetzt (1.205.062 Bytes, 38 % des
   Programmspeichers). Hardware-Lauf auf einem echten ESP32-CAM steht noch aus.
+- Der Go-Server hat Tests (`go test ./...`): Upload, Suche, verschlüsselte
+  BYOK-Ablage, Erkennung gegen nachgebaute Anbieter, vollständiger
+  OIDC-Anmeldeweg mit State/Nonce/PKCE, Gruppenbeschränkung, CSRF, Abmeldung.
+- Docker-Abbild des Servers wurde auf dem Containerhost gebaut (distroless,
+  16,7 MB) und als Container geprüft: `/healthz`, Upload per curl, Galerie,
+  JSON-Schnittstelle und Selbstprüfung (`--healthcheck`) liefen durch.
+- `deploy/compose.yaml` besteht `docker compose config -q`, das `Caddyfile`
+  besteht `caddy validate`. PicoIDP `v0.9.4` war im Harbor-Register gelistet,
+  der Abruf des Abbilds scheiterte beim Test aber an einem Timeout des
+  Registers (504) – der Live-Start des Stapels mit echtem PicoIDP steht aus;
+  der OIDC-Anmeldeweg ist per Testanbieter in `go test` belegt.
 
 ## Sicherheit und Natur
 
 - Die Kamera gehört **außen** ans Vogelhaus, nie ins Nest.
 - Während der Brutzeit keine Öffnungen aufmachen und die Blitzlampe aus lassen.
 - Elektrik nur unter Aufsicht eines Erwachsenen; kein offenes Kabel im Regen.
+- Für den Betrieb im Internet: `DEVICE_TOKEN` setzen und Anmeldung über PicoIDP
+  einschalten; `AUTH_DEV=1` ist nur für lokale Tests.
 
 ## Lizenz
 

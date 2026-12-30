@@ -19,6 +19,7 @@
  */
 
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <esp_camera.h>
 #include "config.h"
@@ -135,11 +136,21 @@ bool fotoSenden() {
   bool erfolg = false;
   for (int versuch = 1; versuch <= 2 && !erfolg; versuch++) {
     HTTPClient http;
+    WiFiClientSecure secure;
+    WiFiClient plain;
     String url = String(EMPFAENGER_Adresse) + "/foto?haus=" + String(VOGELHAUS_NAME);
-    http.begin(url);
+    if (url.startsWith("https://")) {
+      secure.setInsecure();  // verschluesselt, ohne Zertifikatspruefung (fuer den Einstieg)
+      http.begin(secure, url);
+    } else {
+      http.begin(plain, url);
+    }
     http.setTimeout(20000);
     http.addHeader("Content-Type", "image/jpeg");
     http.addHeader("X-Vogelhaus", String(VOGELHAUS_NAME));
+    if (strlen(GERAET_SCHLUESSEL) > 0) {
+      http.addHeader("X-Geraet-Schluessel", GERAET_SCHLUESSEL);
+    }
 
     int code = http.POST(fb->buf, fb->len);
     Serial.printf("Versuch %d: Antwort vom Empfaenger: %d\n", versuch, code);

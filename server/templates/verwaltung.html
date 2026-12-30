@@ -1,0 +1,72 @@
+{{define "content"}}
+<h1>Verwaltung</h1>
+{{if .Meldung}}<p class="meldung">{{.Meldung}}</p>{{end}}
+
+<section class="kasten">
+  <h2>Kamera-Zugang</h2>
+  <p>Hochlade-Adresse für die ESP32-CAM: <code>{{.HochladeURL}}</code></p>
+  <p>Geräteschlüssel: {{if .GeraetToken}}<strong>gesetzt</strong> (die Kamera muss ihn als Kopfzeile <code>X-Geraet-Schluessel</code> mitschicken){{else}}<strong>nicht gesetzt</strong> – jeder im Netz kann Fotos hochladen. Für den Dauerbetrieb in der <code>.env</code> <code>DEVICE_TOKEN</code> setzen.{{end}}</p>
+  <p>{{.Gesamt}} Foto{{if ne .Gesamt 1}}s{{end}} gespeichert.</p>
+</section>
+
+<section class="kasten">
+  <h2>Vogel-Erkennung ( eigene Schlüssel / BYOK )</h2>
+  <p class="hilfe">Die Schlüssel werden verschlüsselt in der Datenbank gespeichert und nie im Klartext angezeigt. Leer lassen heißt: alten Wert behalten.</p>
+  <form method="post" action="/verwaltung/erkennung" class="formular">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <fieldset>
+      <legend>Aktiver Dienst</legend>
+      <label class="radio"><input type="radio" name="anbieter" value="openai"{{if eq .BYOK.Anbieter "openai"}} checked{{end}}> OpenAI-kompatibler Bilddienst</label>
+      <label class="radio"><input type="radio" name="anbieter" value="inaturalist"{{if eq .BYOK.Anbieter "inaturalist"}} checked{{end}}> iNaturalist Computer Vision</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>OpenAI-kompatibel</legend>
+      <p class="hilfe">Klappt mit OpenAI, OpenRouter, Mistral, Groq oder jedem anderen Dienst mit <code>/chat/completions</code>. Du brauchst dort ein eigenes Konto und einen Schlüssel.</p>
+      <label>Basis-URL
+        <input type="url" name="openai_basis_url" value="{{.BYOK.OpenAIBasisURL}}" placeholder="https://api.openai.com/v1">
+      </label>
+      <label>Modell
+        <input type="text" name="openai_modell" value="{{.BYOK.OpenAIModell}}" placeholder="gpt-4o-mini">
+      </label>
+      <label>API-Schlüssel
+        <input type="password" name="openai_key" autocomplete="off" placeholder="{{if .BYOK.OpenAIKey}}gesetzt ({{.OpenAIMask}}, Quelle: {{.BYOK.OpenAIKeyQuelle}}) – leer lassen zum Behalten{{else}}noch nicht gesetzt{{end}}">
+      </label>
+      {{if .BYOK.OpenAIKey}}<label class="radio"><input type="checkbox" name="openai_key_loeschen" value="1"> Schlüssel löschen</label>{{end}}
+    </fieldset>
+
+    <fieldset>
+      <legend>iNaturalist</legend>
+      <p class="hilfe">Kostenlos: Konto auf iNaturalist anlegen, anmelden und den API-Token von <code>https://www.inaturalist.org/users/api_token</code> kopieren. Der Token gilt 24 Stunden und muss dann erneuert werden. Ohne Token gibt iNaturalist keine Bestimmung heraus.</p>
+      <label>API-Token (JWT)
+        <input type="password" name="inaturalist_token" autocomplete="off" placeholder="{{if .BYOK.INatToken}}gesetzt ({{.INatMask}}, Quelle: {{.BYOK.INatTokenQuelle}}) – leer lassen zum Behalten{{else}}noch nicht gesetzt{{end}}">
+      </label>
+      {{if .BYOK.INatToken}}<label class="radio"><input type="checkbox" name="inat_token_loeschen" value="1"> Token löschen</label>{{end}}
+    </fieldset>
+
+    <button type="submit">Einstellungen speichern</button>
+  </form>
+</section>
+
+<section class="kasten">
+  <h2>Verbindung testen</h2>
+  <p class="hilfe">Schickt ein Bild an den aktiven Dienst. Ohne eigenes Bild wird ein graues Testbild benutzt – ein „kein Vogel erkannt“ heißt dann nur: die Verbindung steht.</p>
+  {{if .TestText}}<p class="meldung">{{.TestText}}</p>{{end}}
+  <form method="post" action="/verwaltung/erkennung/test" enctype="multipart/form-data" class="formular">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label>Eigenes Testbild (optional)
+      <input type="file" name="testbild" accept="image/jpeg">
+    </label>
+    <button type="submit">Test starten</button>
+  </form>
+</section>
+
+{{if .FehlerFotos}}
+<section class="kasten">
+  <h2>Zuletzt fehlgeschlagene Erkennungen</h2>
+  <ul>
+    {{range .FehlerFotos}}<li><a href="/foto/{{.ID}}">Foto {{.ID}}</a>: {{.ArtFehler}}</li>{{end}}
+  </ul>
+</section>
+{{end}}
+{{end}}

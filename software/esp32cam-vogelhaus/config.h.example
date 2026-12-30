@@ -16,6 +16,11 @@
 //    Beispiel: "http://192.168.1.23:8000"
 #define EMPFAENGER_Adresse "http://192.168.1.23:8000"
 
+// 2b) Soll die Kamera sich am Server ausweisen? Dann trage hier denselben
+//     Wert ein wie in DEVICE_TOKEN auf dem Server. Bleibt es leer, darf
+//     jeder im WLAN Fotos hochladen.
+#define GERAET_SCHLUESSEL ""
+
 // 3) Wie soll dein Vogelhaus in den Dateinamen heissen?
 //    Nur Buchstaben, Zahlen und Bindestriche. Keine Umlaute.
 #define VOGELHAUS_NAME "gartenhaus"

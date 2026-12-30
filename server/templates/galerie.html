@@ -1,0 +1,59 @@
+{{define "content"}}
+<section class="suchbereich">
+  <h1>Galerie <span class="zaehler">{{.Gesamt}} Foto{{if ne .Gesamt 1}}s{{end}}</span></h1>
+  {{if .Meldung}}<p class="meldung">{{.Meldung}}</p>{{end}}
+  <form method="get" action="/" class="suche">
+    <label class="feld breit">Suche
+      <input type="search" name="q" value="{{.Filter.Q}}" placeholder="Art, Haus, Notiz …">
+    </label>
+    <label class="feld">Von
+      <input type="date" name="von" value="{{.VonText}}">
+    </label>
+    <label class="feld">Bis
+      <input type="date" name="bis" value="{{.BisText}}">
+    </label>
+    <label class="feld">Haus
+      <select name="haus">
+        <option value="">alle</option>
+        {{range .Haeuser}}<option value="{{.}}"{{if eq . $.Filter.Haus}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </label>
+    <label class="feld">Status
+      <select name="status">
+        <option value="">alle</option>
+        <option value="vorschlag"{{if eq .Filter.Status "vorschlag"}} selected{{end}}>Vorschlag</option>
+        <option value="bestaetigt"{{if eq .Filter.Status "bestaetigt"}} selected{{end}}>bestätigt</option>
+        <option value="ohne_treffer"{{if eq .Filter.Status "ohne_treffer"}} selected{{end}}>kein Vogel erkannt</option>
+        <option value="fehler"{{if eq .Filter.Status "fehler"}} selected{{end}}>Fehler</option>
+        <option value="offen"{{if eq .Filter.Status "offen"}} selected{{end}}>offen</option>
+      </select>
+    </label>
+    <button type="submit">Suchen</button>
+    {{if or .Filter.Q .Filter.Haus .Filter.Status .VonText .BisText}}<a class="reset" href="/">Filter zurücksetzen</a>{{end}}
+  </form>
+</section>
+
+{{if not .Fotos}}
+  <p class="leer">Keine Fotos gefunden. {{if or .Filter.Q .Filter.Haus .Filter.Status .VonText .BisText}}Ändere die Suche oder setze die Filter zurück.{{else}}Schalte die Vogelhaus-Kamera ein – das erste Foto erscheint hier.{{end}}</p>
+{{else}}
+  <section class="gitter">
+    {{range .Fotos}}
+    <figure class="karte">
+      <a href="/foto/{{.ID}}"><img src="/bild/{{.ID}}" alt="Foto {{.ID}}" loading="lazy"></a>
+      <figcaption>
+        <span class="art">{{artAnzeige .}}{{if .ArtKonfidenz}} · {{prozent .ArtKonfidenz}}{{end}}</span>
+        <span class="meta">{{datum .EmpfangenAm}}{{if .Haus}} · {{.Haus}}{{end}}</span>
+        <span class="status status-{{.ArtStatus}}">{{statusText .}}</span>
+      </figcaption>
+    </figure>
+    {{end}}
+  </section>
+  {{if or .VorherURL .NachherURL}}
+  <nav class="blaettern">
+    {{if .VorherURL}}<a href="{{.VorherURL}}">← Neuer</a>{{end}}
+    <span>Seite {{.Seite}} von {{.Seiten}}</span>
+    {{if .NachherURL}}<a href="{{.NachherURL}}">Älter →</a>{{end}}
+  </nav>
+  {{end}}
+{{end}}
+{{end}}

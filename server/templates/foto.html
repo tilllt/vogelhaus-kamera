@@ -1,0 +1,51 @@
+{{define "content"}}
+{{with .Foto}}
+<p><a href="/">← Zurück zur Galerie</a></p>
+{{if $.Meldung}}<p class="meldung">{{$.Meldung}}</p>{{end}}
+<article class="foto-einzeln">
+  <div class="bildflaeche">
+    <img src="/bild/{{.ID}}" alt="Vogelfoto {{.ID}}">
+  </div>
+  <div class="daten">
+    <h1>Foto {{.ID}}</h1>
+    <dl>
+      <dt>Empfangen</dt><dd>{{datum .EmpfangenAm}}</dd>
+      <dt>Haus</dt><dd>{{if .Haus}}{{.Haus}}{{else}}–{{end}}</dd>
+      <dt>Datei</dt><dd class="datei">{{.Datei}} ({{kb .Groesse}})</dd>
+      <dt>Art</dt><dd>{{artAnzeige .}}{{if .ArtWiss}} <em>({{.ArtWiss}})</em>{{end}}</dd>
+      <dt>Erkennung</dt><dd>{{statusText .}}{{if .ArtKonfidenz}} · {{prozent .ArtKonfidenz}}{{end}}{{if .ArtQuelle}} · {{.ArtQuelle}}{{end}}</dd>
+      {{if .ErkanntAm}}<dt>Erkannt am</dt><dd>{{datum .ErkanntAm}}</dd>{{end}}
+    </dl>
+    {{if .ArtFehler}}<p class="fehler">{{.ArtFehler}}</p>{{end}}
+
+    <form method="post" action="/foto/{{.ID}}/art" class="formular">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <h2>Art eintragen oder bestätigen</h2>
+      <label>Deutscher Name
+        <input type="text" name="art" value="{{if .Art}}{{.Art}}{{end}}" placeholder="z. B. Amsel">
+      </label>
+      <label>Wissenschaftlicher Name
+        <input type="text" name="wissenschaftlich" value="{{.ArtWiss}}" placeholder="z. B. Turdus merula">
+      </label>
+      <label>Notiz
+        <input type="text" name="notiz" value="{{.Notiz}}" placeholder="z. B. zwei Junge">
+      </label>
+      <button type="submit">Speichern</button>
+    </form>
+
+    <div class="knopfreihe">
+      <form method="post" action="/foto/{{.ID}}/erkennen" class="inline">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <button type="submit">Erneut erkennen lassen</button>
+      </form>
+      {{if $.Nutzer.Admin}}
+      <form method="post" action="/foto/{{.ID}}/loeschen" class="inline" onsubmit="return confirm('Dieses Foto wirklich löschen?')">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <button type="submit" class="gefahr">Foto löschen</button>
+      </form>
+      {{end}}
+    </div>
+  </div>
+</article>
+{{end}}
+{{end}}

@@ -1,0 +1,13 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$IDP_DOMAIN} {
+	encode gzip
+	reverse_proxy picoidp:8080
+}
+
+{$VOGEL_DOMAIN} {
+	encode gzip
+	reverse_proxy vogelhaus:8090
+}
