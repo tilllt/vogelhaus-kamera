@@ -62,6 +62,18 @@ So geht es ohne Sensor:
 4. Denk an den Strom: Ein Foto pro Minute braucht mehr Strom als eines pro Stunde. Für den Dauerbetrieb nimm lieber 5 oder 10 Minuten und ein USB-Netzteil.
 5. Wenn der Bewegungsmelder da ist: Beinchen wie im Schaltplan anschließen (VCC an 5V, GND an GND, OUT an GPIO 13) und in der `config.h` `PIR_VORHANDEN 1` und `KONTROLLFOTO_ALLE_MINUTEN 0` eintragen. Der Sketch bleibt derselbe – du musst ihn nur neu hochladen.
 
+## 2c. Extra: Die Kamera sucht selbst nach Bewegung (ganz ohne Sensor)
+
+Es gibt noch einen dritten Weg: Die Kamera schaut selbst. Dafür bleibt sie die ganze Zeit wach (kein Schlafmodus) und nimmt fast jede Sekunde ein Bild auf. Sie teilt es in 32 × 24 Kästchen und merkt sich, wie hell jedes Kästchen ist. Wird ein Kästchen deutlich heller oder dunkler als im Bild davor, sagt sich die Kamera: „Da hat sich etwas bewegt!“ und schickt ein Foto.
+
+Das ist praktisch, weil du keinen Bewegungsmelder brauchst. Aber du musst wissen:
+
+- **Strom:** Weil die Kamera nie schläft, braucht sie dauerhaft Strom aus einem USB-Netzteil. Mit einem Akku ist sie schnell leer.
+- **Wind und Schatten bewegen das Bild auch:** Blätter, Wolken und die Sonne können die Kamera ebenfalls „wecken“. Das ist nicht schlimm – schau dir die Fotos an. Kommen zu viele, mach die Empfindlichkeit kleiner (die Zahlen dafür stehen oben im Sketch bei `KB_…`).
+- **Nachts ist es dunkel:** Ohne Blitz (der würde Vögel erschrecken) sieht die Kamera nachts fast nichts.
+
+So schaltest du es ein: In der `config.h` `#define KAMERA_BEWEGUNG 1` setzen. In diesem Modus gibt es kein Testfoto beim Start; die Kamera schaut sofort los. `PIR_VORHANDEN` und `KONTROLLFOTO_ALLE_MINUTEN` werden dann nicht gebraucht.
+
 ## 3. Was du brauchst
 
 Frag vorher einen Erwachsenen, ob du mitmachen darfst – besonders beim Strom

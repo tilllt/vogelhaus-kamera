@@ -14,7 +14,7 @@ versteht (mit einem Erwachsenen für Strom und Werkzeug):
 | Ordner | Inhalt |
 |--------|--------|
 | `ANLEITUNG.md` | Schritt-für-Schritt-Anleitung in einfacher Sprache, mit Wörterbuch, Schaltplan, Fehlersuche und Tierschutz-Hinweisen |
-| `software/esp32cam-vogelhaus/` | Sketch für die Arduino IDE (ESP32-CAM „AI Thinker“ + Bewegungsmelder HC-SR501 an GPIO 13; geht auch **ohne** Sensor mit Zeitauslöser, `PIR_VORHANDEN 0`) |
+| `software/esp32cam-vogelhaus/` | Sketch für die Arduino IDE (ESP32-CAM „AI Thinker“ + Bewegungsmelder HC-SR501 an GPIO 13; geht auch **ohne** Sensor mit Zeitauslöser `PIR_VORHANDEN 0` oder mit Kamera-Bewegungssuche `KAMERA_BEWEGUNG 1` im Dauerbetrieb) |
 | `software/empfaenger/` | Kleiner Python-Empfänger für den Einstieg (nur Standardbibliothek, eine Galerie-Seite) |
 | `server/` | **Vollständiger Server in Go**: Galerie, Suche, Vogel-Erkennung per BYOK, OIDC-Anmeldung, TV-Ansicht (`/tv`), Dockerfile |
 | `tv-app/` | **App für Samsung Smart TV** (Tizen-Web-App): fragt die Server-Adresse ab und öffnet die TV-Ansicht; Anleitung zum Bauen/Signieren |
@@ -42,7 +42,7 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
 
 ## Kurzüberblick Technik
 
-- **Hardware:** ESP32-CAM (AI Thinker), HC-SR501 PIR-Sensor (optional – ohne ihn nimmt der Sketch per Zeitauslöser auf), 5-V-Versorgung
+- **Hardware:** ESP32-CAM (AI Thinker), HC-SR501 PIR-Sensor (optional – ohne ihn nimmt der Sketch per Zeitauslöser auf, oder sucht selbst per Bildvergleich im Dauerbetrieb mit USB-Strom), 5-V-Versorgung
 - **Ablauf:** PIR löst aus → ESP32-CAM wacht aus dem Tiefschlaf auf → Foto →
   HTTP-POST an den Server → Galerie
 - **Programmieren:** Arduino IDE mit dem Espressif-ESP32-Paket, Board

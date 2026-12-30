@@ -44,6 +44,14 @@
 //     Anleitung beschrieben anschliessen. Sonst aendert sich nichts.
 #define PIR_VORHANDEN 1
 
+// 5c) Soll die Kamera selbst nach Bewegung suchen (Kamera-Bewegungssuche)?
+//     1 = ja, ohne Bewegungsmelder: Die Kamera bleibt wach und vergleicht
+//         ihre Bilder. Aendert sich etwas, macht sie ein Foto. Dafuer
+//         braucht sie dauerhaft Strom (USB-Netzteil) - ein Akku ist zu
+//         schnell leer. Sie reagiert auch auf Wind, Wolken und Schatten.
+//     0 = nein (Standard).
+#define KAMERA_BEWEGUNG 0
+
 // 6) Soll die Blitz-Lampe an der Kamera leuchten?
 //    0 = aus (empfohlen: grelles Licht erschreckt Voegel).
 //    1 = an.

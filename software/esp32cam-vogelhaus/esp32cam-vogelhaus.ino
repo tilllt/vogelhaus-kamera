@@ -30,6 +30,15 @@
 #define PIR_VORHANDEN 1
 #endif
 
+// Bewegungssuche mit der Kamera? In config.h KAMERA_BEWEGUNG auf 1 setzen.
+// dann bleibt die Kamera wach und vergleicht ihre Bilder fortlaufend.
+#ifndef KAMERA_BEWEGUNG
+#define KAMERA_BEWEGUNG 0
+#endif
+#if KAMERA_BEWEGUNG
+#include <img_converters.h>
+#endif
+
 // Wie viele Minuten schlaeft die Kamera bis zum naechsten Foto?
 // Mit Bewegungsmelder: nur der eingeplante Kontrollabstand (darf 0 sein).
 // Ohne Bewegungsmelder: der Zeitausloeser, mindestens 5 Minuten.
@@ -69,6 +78,58 @@ static int schlafMinuten() {
 
 // --- Merker, der auch im Schlaf erhalten bleibt ---
 RTC_DATA_ATTR uint32_t bootNummer = 0;
+
+#if KAMERA_BEWEGUNG
+// --- Einstellungen fuer die Bewegungssuche mit der Kamera ---
+// Das Bild wird in kleine Kaestchen geteilt (32 x 24). Pro Kaestchen wird
+// die Helligkeit gemerkt. Ist ein Kaestchen deutlich heller oder dunkler als
+// im Bild davor, hat sich dort etwas veraendert.
+#define KB_SPALTEN       32
+#define KB_ZEILEN        24
+#define KB_ABSTAND_MS    700    // so oft wird ein Bild verglichen
+#define KB_MINDESTZELLEN 10     // so viele Kaestchen muessen sich aendern
+#define KB_EMPFINDLICHKEIT 20   // Unterschied der Helligkeit (0-255)
+#define KB_PAUSE_SEKUNDEN 15    // nach einem Foto so lange Pause
+
+static uint8_t kbAlt[KB_SPALTEN * KB_ZEILEN];
+static uint8_t kbNeu[KB_SPALTEN * KB_ZEILEN];
+static bool kbAltGueltig = false;
+static uint8_t *kbRgb = NULL;
+
+// Helligkeit (Graustufe) je Kaestchen ausrechnen.
+static void kbRaster(const uint8_t *rgb, int w, int h, uint8_t *ziel) {
+  for (int zy = 0; zy < KB_ZEILEN; zy++) {
+    int y0 = zy * h / KB_ZEILEN;
+    int y1 = (zy + 1) * h / KB_ZEILEN;
+    for (int zx = 0; zx < KB_SPALTEN; zx++) {
+      int x0 = zx * w / KB_SPALTEN;
+      int x1 = (zx + 1) * w / KB_SPALTEN;
+      int schrittX = (x1 - x0) > 8 ? (x1 - x0) / 8 : 1;
+      int schrittY = (y1 - y0) > 8 ? (y1 - y0) / 8 : 1;
+      uint32_t summe = 0, anzahl = 0;
+      for (int y = y0; y < y1; y += schrittY) {
+        for (int x = x0; x < x1; x += schrittX) {
+          const uint8_t *p = rgb + ((size_t)y * w + x) * 3;
+          summe += (uint32_t)p[0] * 299 + p[1] * 587 + p[2] * 114;
+          anzahl += 1000;
+        }
+      }
+      ziel[zy * KB_SPALTEN + zx] = anzahl ? (uint8_t)(summe / anzahl) : 0;
+    }
+  }
+}
+
+// Wie viele Kaestchen haben sich gegenueber dem letzten Bild geaendert?
+static int kbGeaenderteZellen(const uint8_t *neu) {
+  int zellen = 0;
+  for (int i = 0; i < KB_SPALTEN * KB_ZEILEN; i++) {
+    int d = (int)neu[i] - (int)kbAlt[i];
+    if (d < 0) d = -d;
+    if (d >= KB_EMPFINDLICHKEIT) zellen++;
+  }
+  return zellen;
+}
+#endif
 
 // Optional: Flash-Lampe aus lassen, damit Voegel nicht erschrecken.
 static void blitzVorbereiten() {
@@ -209,12 +270,83 @@ void schlafenLegen(bool mitZeitwecker) {
   esp_deep_sleep_start();
 }
 
+#if KAMERA_BEWEGUNG
+// Dauerbetrieb ohne Tiefschlaf: Die Kamera bleibt wach, vergleicht ihre
+// Bilder und schickt bei einer Veraenderung ein Foto. Kehrt nie zurueck.
+static void kameraBewegungBetrieb() {
+  Serial.println("Bewegungssuche mit der Kamera ist an (Dauerstrom noetig).");
+  if (!kameraStarten()) {
+    Serial.println("Kamera startet nicht. Neustart in 10 Sekunden.");
+    delay(10000);
+    ESP.restart();
+  }
+  if (!wlanVerbinden()) Serial.println("WLAN fehlt - ich probiere es gleich nochmal.");
+
+  unsigned long letztesFoto = 0;
+  unsigned long letzterWlanVersuch = 0;
+
+  while (true) {
+    if (WiFi.status() != WL_CONNECTED && millis() - letzterWlanVersuch > 5000) {
+      letzterWlanVersuch = millis();
+      wlanVerbinden();
+    }
+
+    camera_fb_t *fb = esp_camera_fb_get();
+    if (!fb) {
+      delay(200);
+      continue;
+    }
+
+    if (!kbRgb) {
+      size_t groesse = (size_t)fb->width * fb->height * 3;
+      kbRgb = (uint8_t *)ps_malloc(groesse);
+      if (!kbRgb) kbRgb = (uint8_t *)malloc(groesse);
+      if (!kbRgb) {
+        // Zu wenig Speicher (selten, nur bei Platinen ohne PSRAM):
+        // kleineres Bild nehmen, dann klappt der Vergleich trotzdem.
+        sensor_t *s = esp_camera_sensor_get();
+        if (s && fb->width > 320) s->set_framesize(s, FRAMESIZE_QVGA);
+        Serial.println("Zu wenig Speicher fuer grosse Bilder - ich nehme kleinere (320 x 240).");
+        esp_camera_fb_return(fb);
+        delay(500);
+        continue;
+      }
+    }
+
+    if (fmt2rgb888(fb->buf, fb->len, fb->format, kbRgb)) {
+      kbRaster(kbRgb, fb->width, fb->height, kbNeu);
+      int zellen = kbAltGueltig ? kbGeaenderteZellen(kbNeu) : -1;
+      bool pause = (millis() - letztesFoto) < (unsigned long)KB_PAUSE_SEKUNDEN * 1000UL;
+
+      if (kbAltGueltig && !pause && zellen >= KB_MINDESTZELLEN) {
+        Serial.printf("Bewegung gesehen (%d Kaestchen) - Foto!\n", zellen);
+        esp_camera_fb_return(fb);
+        fb = NULL;
+        bool ok = fotoSenden();
+        Serial.println(ok ? "Foto wurde geschickt!" : "Foto konnte nicht geschickt werden.");
+        letztesFoto = millis();
+        kbAltGueltig = false;  // naechstes Bild ist der neue Vergleich
+      } else {
+        memcpy(kbAlt, kbNeu, sizeof(kbAlt));
+        kbAltGueltig = true;
+      }
+    }
+    if (fb) esp_camera_fb_return(fb);
+    delay(KB_ABSTAND_MS);
+  }
+}
+#endif
+
 void setup() {
   bootNummer++;
   Serial.begin(115200);
   delay(200);
   Serial.println();
   Serial.printf("=== Vogelhaus-Kamera startet (Start Nr. %lu) ===\n", (unsigned long)bootNummer);
+
+#if KAMERA_BEWEGUNG
+  kameraBewegungBetrieb();  // bleibt wach, kein Tiefschlaf
+#endif
 
   // War es der Bewegungsmelder oder ein Neustart?
   esp_sleep_wakeup_cause_t grund = esp_sleep_get_wakeup_cause();
