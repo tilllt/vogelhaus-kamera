@@ -942,3 +942,17 @@ func TestWebflasher(t *testing.T) {
 		}
 	}
 }
+
+
+func TestKonfigBehaeltIssuerSchraegstrich(t *testing.T) {
+	t.Setenv("AUTH_DEV", "1")
+	t.Setenv("OIDC_ISSUER", "https://auth.example/application/o/vogelhaus/")
+	t.Setenv("DATEN_ORDNER", t.TempDir())
+	k, err := KonfigLaden()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.OIDCIssuer != "https://auth.example/application/o/vogelhaus/" {
+		t.Fatalf("OIDC_ISSUER wurde veraendert: %q", k.OIDCIssuer)
+	}
+}

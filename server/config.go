@@ -58,7 +58,7 @@ func KonfigLaden() (Konfig, error) {
 		Adresse:          umgebung("ADRESSE", ":8090"),
 		DatenOrdner:      umgebung("DATEN_ORDNER", "./data"),
 		SessionSecret:    os.Getenv("SESSION_SECRET"),
-		OIDCIssuer:       strings.TrimRight(os.Getenv("OIDC_ISSUER"), "/"),
+		OIDCIssuer:       strings.TrimSpace(os.Getenv("OIDC_ISSUER")),  // Schraegstrich am Ende behalten: Authentik-Issuer endet auf "/"
 		OIDCClientID:     os.Getenv("OIDC_CLIENT_ID"),
 		OIDCClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
 		OIDCScopes:       liste("OIDC_SCOPES"),
