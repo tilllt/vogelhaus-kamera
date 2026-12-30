@@ -9,6 +9,8 @@ versteht (mit einem Erwachsenen für Strom und Werkzeug):
 
 ➡️ **[ANLEITUNG.md](ANLEITUNG.md)**
 
+➡️ **Webflasher (im Browser aufspielen, ohne Arduino):** [tilllt.github.io/vogelhaus-kamera](https://tilllt.github.io/vogelhaus-kamera/) – veröffentlicht als GitHub-Pages-Seite direkt aus diesem Repo (`.github/workflows/pages.yml`), ohne Anmeldung. Alternativ liefert der Go-Server dieselbe Seite unter `https://<server>/flasher`.
+
 ## Was ist drin?
 
 | Ordner | Inhalt |
@@ -21,6 +23,7 @@ versteht (mit einem Erwachsenen für Strom und Werkzeug):
 | `deploy/` | **Betriebsstapel** (Docker Compose) mit PicoIDP (OpenID Connect), Vogelhaus-Server und Caddy für HTTPS |
 | `docs/VOGELERKENNUNG.md` | Geprüfte Dienste zur Vogelbestimmung und wie BYOK funktioniert |
 | `server/static/flasher/` | Webflasher-Seite (`/flasher`), `manifest.json` und Firmware-Teile für esp-web-tools; Firmware daraus baut `software/esp32cam-vogelhaus/webflasher-bauen.sh` |
+| `.github/workflows/pages.yml` | veröffentlicht `server/static/flasher/` als GitHub-Pages-Seite (Spiegel des Repos: `tilllt/vogelhaus-kamera`, Quelle: Forgejo `git.n0ne.de/till/vogelhaus-kamera`) |
 
 ## Zwei Wege
 

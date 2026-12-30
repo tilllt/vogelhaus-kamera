@@ -76,7 +76,7 @@ So schaltest du es ein: In der `config.h` `#define KAMERA_BEWEGUNG 1` setzen. In
 
 ## 2d. Extra: Aufspielen im Browser und Einrichten per Handy (Webflasher)
 
-Du brauchst kein Arduino-Programm auf dem Computer. Der große Server bringt eine Aufspiel-Seite mit: `https://<dein-server>/flasher`.
+Du brauchst kein Arduino-Programm auf dem Computer. Die Aufspiel-Seite gibt es im Internet: **https://tilllt.github.io/vogelhaus-kamera/** – und genauso auf deinem großen Server unter `https://<dein-server>/flasher`.
 
 1. Öffne die Seite auf einem Computer mit **Chrome** oder **Edge** (das klappt nur dort).
 2. Verbinde den ESP32-CAM mit dem USB-Adapter und mache eine Brücke von **IO0** nach **GND**. Drücke kurz **RST** und lasse die Brücke dran.
