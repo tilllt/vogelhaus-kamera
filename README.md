@@ -50,7 +50,7 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
   `config.h.example`)
 - **Python-Empfänger starten:** `python3 empfaenger.py` (Optionen: `--port`, `--ordner`)
 - **Go-Server:** `go test ./...`, Docker: `docker build -t vogelhaus-server ./server`
-- **OIDC:** PicoIDP `v0.9.4` im Compose-Stapel; Redirect-URI `<BASE_URL>/auth/callback`
+- **OIDC:** PicoIDP `v0.9.4` im Compose-Stapel, selbst gebaut und in der eigenen Registry (`git.n0ne.de/till/picoidp`, per Digest festgenagelt; siehe `deploy/picoidp-selbstbau.md`); Redirect-URI `<BASE_URL>/auth/callback`
 
 ## Getestet
 
@@ -70,10 +70,11 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
   16,7 MB) und als Container geprüft: `/healthz`, Upload per curl, Galerie,
   JSON-Schnittstelle und Selbstprüfung (`--healthcheck`) liefen durch.
 - `deploy/compose.yaml` besteht `docker compose config -q`, das `Caddyfile`
-  besteht `caddy validate`. PicoIDP `v0.9.4` war im Harbor-Register gelistet,
-  der Abruf des Abbilds scheiterte beim Test aber an einem Timeout des
-  Registers (504) – der Live-Start des Stapels mit echtem PicoIDP steht aus;
-  der OIDC-Anmeldeweg ist per Testanbieter in `go test` belegt.
+  besteht `caddy validate`. PicoIDP `v0.9.4` wurde aus den Quellen gebaut,
+  in die eigene Registry gelegt (`git.n0ne.de/till/picoidp`, anonym ziehbar)
+  und als Abbild auf `vps.n0ne.de` gestartet: `/readyz`, Discovery und
+  `/device` antworten. Der komplette Live-Anmeldeweg mit einem echten PicoIDP
+  im Compose-Stapel steht noch aus; er ist per Testanbieter in `go test` belegt.
 
 ## Sicherheit und Natur
 

@@ -5,7 +5,7 @@ Dieser Stapel bringt alles mit, was für den Betrieb nötig ist:
 | Dienst | Aufgabe | Adresse |
 |--------|---------|---------|
 | `caddy` | HTTPS-Zertifikate (Let's Encrypt) und Weiterleitung | Ports 80/443 |
-| `picoidp` | OpenID-Connect-Anmeldedienst (PicoIDP v0.9.4) | `https://<IDP_DOMAIN>` |
+| `picoidp` | OpenID-Connect-Anmeldedienst (PicoIDP v0.9.4, selbst gebaut, `git.n0ne.de/till/picoidp`) | `https://<IDP_DOMAIN>` |
 | `vogelhaus` | Galerie, Suche, BYOK-Erkennung, Foto-Upload | `https://<VOGEL_DOMAIN>` |
 
 Beide Anwendungen sind nur im internen Docker-Netz erreichbar; nach außen ist
@@ -98,6 +98,17 @@ SQLite `sqlite3 … ".backup ..."` nutzen oder den Stapel kurz stoppen und die
 Volumes sichern. `IDP_PASSWORD_PEPPER`, `IDP_KEY_ENCRYPTION_KEY` und
 `SESSION_SECRET` gehören mit in die Sicherung – ohne sie sind Daten bzw.
 Schlüssel nicht wiederherstellbar.
+
+## 6b. Woher das PicoIDP-Abbild kommt
+
+Das Abbild wird nicht mehr vom Hersteller-Register (`harbor.rand0m.me`) gezogen,
+sondern aus den Quellen von PicoIDP v0.9.4 selbst gebaut und in der eigenen
+Forgejo-Registry abgelegt:
+
+`git.n0ne.de/till/picoidp@sha256:215fd10d864bed63a8a4bc7aa7993358ab500015c65f9160a31639abad9bcb8d`
+
+Der Digest ist im `compose.yaml` festgenagelt. Wie man es neu baut und
+veröffentlicht: [`picoidp-selbstbau.md`](picoidp-selbstbau.md).
 
 ## 7. Update
 

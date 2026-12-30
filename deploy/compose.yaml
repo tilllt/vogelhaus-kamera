@@ -20,7 +20,9 @@ services:
       - vogelhaus
 
   picoidp:
-    image: harbor.rand0m.me/public/picoidp:v0.9.4
+    # Selbst gebaut aus den Quellen von v0.9.4 (siehe deploy/picoidp-selbstbau.md),
+    # in der eigenen Forgejo-Registry, per Digest festgenagelt.
+    image: git.n0ne.de/till/picoidp@sha256:215fd10d864bed63a8a4bc7aa7993358ab500015c65f9160a31639abad9bcb8d
     restart: unless-stopped
     environment:
       IDP_BASE_URL: https://${IDP_DOMAIN:?}
