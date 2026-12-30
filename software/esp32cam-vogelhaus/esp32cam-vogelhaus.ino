@@ -2,17 +2,22 @@
  * Vogelhaus-Kamera fuer ESP32-CAM (AI Thinker)
  * --------------------------------------------
  * Was macht dieses Programm?
- *   1. Der ESP32-CAM schlaeft und wartet auf den Bewegungsmelder (PIR).
- *   2. Meldet der Bewegungsmelder "Bewegung", wacht der ESP32-CAM auf.
- *   3. Er macht ein Foto und schickt es per WLAN an den Empfaenger
- *      (empfaenger.py auf einem Computer im selben WLAN).
- *   4. Danach schlaeft er wieder und spart Strom.
+ *   1. Der ESP32-CAM wartet auf ein Ereignis: Bewegungsmelder, Uhr oder
+ *      eigene Bild-Bewegungssuche.
+ *   2. Dann macht er ein Foto und schickt es per WLAN an den Empfaenger
+ *      (empfaenger.py oder der grosse Server im selben WLAN).
+ *   3. Danach schlaeft er wieder und spart Strom (ausser im Modus
+ *      Kamera-Bewegungssuche, da bleibt er wach).
  *
- * Beim Einschalten oder Neustart macht er sofort ein Testfoto.
+ * Einrichten ohne neues Hochladen:
+ *   Beim ersten Start (oder wenn das WLAN nicht klappt) macht die Kamera ein
+ *   eigenes WLAN "Vogelhaus-Setup" auf. Darin oeffnet man http://192.168.4.1
+ *   und traegt WLAN, Server-Adresse, Name und Modus ein. Die Seite ist auch
+ *   der WLAN-Konfigurator. Alles wird im Speicher der Kamera gemerkt.
  *
  * Hardware:
  *   - ESP32-CAM "AI Thinker" (mit Kamera, 5 V Versorgung)
- *   - Bewegungsmelder HC-SR501: VCC an 5V, GND an GND, OUT an GPIO 13
+ *   - Bewegungsmelder HC-SR501 (optional): VCC an 5V, GND an GND, OUT an GPIO 13
  *
  * Diese Datei gehoert in einen Ordner namens "esp32cam-vogelhaus",
  * zusammen mit deiner config.h.
@@ -22,37 +27,19 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <esp_camera.h>
+#include <Preferences.h>
+#include <WebServer.h>
+#include <DNSServer.h>
+#include <img_converters.h>
 #include "config.h"
 
-// Ohne Bewegungsmelder starten? In config.h PIR_VORHANDEN auf 0 setzen.
-// Fehlt die Angabe, ist der Bewegungsmelder da (so war es zuerst gedacht).
+// Fehlt eine Angabe in config.h, gelten diese Startwerte.
 #ifndef PIR_VORHANDEN
 #define PIR_VORHANDEN 1
 #endif
-
-// Bewegungssuche mit der Kamera? In config.h KAMERA_BEWEGUNG auf 1 setzen.
-// dann bleibt die Kamera wach und vergleicht ihre Bilder fortlaufend.
 #ifndef KAMERA_BEWEGUNG
 #define KAMERA_BEWEGUNG 0
 #endif
-#if KAMERA_BEWEGUNG
-#include <img_converters.h>
-#endif
-
-// Wie viele Minuten schlaeft die Kamera bis zum naechsten Foto?
-// Mit Bewegungsmelder: nur der eingeplante Kontrollabstand (darf 0 sein).
-// Ohne Bewegungsmelder: der Zeitausloeser, mindestens 5 Minuten.
-static int schlafMinuten() {
-#if PIR_VORHANDEN
-  return KONTROLLFOTO_ALLE_MINUTEN;
-#else
-#if (KONTROLLFOTO_ALLE_MINUTEN > 0)
-  return KONTROLLFOTO_ALLE_MINUTEN;
-#else
-  return 5;
-#endif
-#endif
-}
 
 // --- Anschluss-Pins der Kamera auf dem AI-Thinker-Board (nicht aendern) ---
 #define CAM_PIN_PWDN   32
@@ -79,8 +66,85 @@ static int schlafMinuten() {
 // --- Merker, der auch im Schlaf erhalten bleibt ---
 RTC_DATA_ATTR uint32_t bootNummer = 0;
 
+// --- Einstellungen (Startwerte aus config.h, aenderbar per Einrichtungsseite) ---
+struct Einstellungen {
+  String wlanName;
+  String wlanPasswort;
+  String empfaenger;
+  String haus;
+  String schluessel;
+  uint8_t modus;       // 0 = Zeitausloeser, 1 = Bewegungsmelder, 2 = Kamera-Bewegung
+  uint16_t intervall;  // Minuten (Zeitausloeser bzw. Kontrollfoto; 0 = aus)
+};
+static Einstellungen einst;
+static void konfigurationsPortal();  // unten ausgefuehrt
+
+static uint8_t standardModus() {
 #if KAMERA_BEWEGUNG
-// --- Einstellungen fuer die Bewegungssuche mit der Kamera ---
+  return 2;
+#elif PIR_VORHANDEN
+  return 1;
+#else
+  return 0;
+#endif
+}
+
+static uint16_t standardIntervall() {
+#if KAMERA_BEWEGUNG
+  return 0;
+#elif PIR_VORHANDEN
+  return KONTROLLFOTO_ALLE_MINUTEN;
+#else
+#if (KONTROLLFOTO_ALLE_MINUTEN > 0)
+  return KONTROLLFOTO_ALLE_MINUTEN;
+#else
+  return 5;
+#endif
+#endif
+}
+
+static void einstellungenLaden() {
+  einst.wlanName = WLAN_NAME;
+  einst.wlanPasswort = WLAN_PASSWORT;
+  einst.empfaenger = EMPFAENGER_Adresse;
+  einst.haus = VOGELHAUS_NAME;
+  einst.schluessel = GERAET_SCHLUESSEL;
+  einst.modus = standardModus();
+  einst.intervall = standardIntervall();
+
+  Preferences p;
+  if (!p.begin("vogelhaus", true)) return;
+  if (p.isKey("ssid")) einst.wlanName = p.getString("ssid", einst.wlanName);
+  if (p.isKey("pass")) einst.wlanPasswort = p.getString("pass", einst.wlanPasswort);
+  if (p.isKey("url")) einst.empfaenger = p.getString("url", einst.empfaenger);
+  if (p.isKey("haus")) einst.haus = p.getString("haus", einst.haus);
+  if (p.isKey("key")) einst.schluessel = p.getString("key", einst.schluessel);
+  if (p.isKey("modus")) einst.modus = p.getUChar("modus", einst.modus);
+  if (p.isKey("min")) einst.intervall = p.getUShort("min", einst.intervall);
+  p.end();
+
+  if (einst.modus > 2) einst.modus = 0;
+  if (einst.intervall > 1440) einst.intervall = 1440;
+  while (einst.empfaenger.endsWith("/")) einst.empfaenger.remove(einst.empfaenger.length() - 1);
+}
+
+static void einstellungenSpeichern() {
+  Preferences p;
+  if (!p.begin("vogelhaus", false)) {
+    Serial.println("Speicher nicht erreichbar.");
+    return;
+  }
+  p.putString("ssid", einst.wlanName);
+  p.putString("pass", einst.wlanPasswort);
+  p.putString("url", einst.empfaenger);
+  p.putString("haus", einst.haus);
+  p.putString("key", einst.schluessel);
+  p.putUChar("modus", einst.modus);
+  p.putUShort("min", einst.intervall);
+  p.end();
+}
+
+// --- Bewegungssuche mit der Kamera (Modus 2) ---
 // Das Bild wird in kleine Kaestchen geteilt (32 x 24). Pro Kaestchen wird
 // die Helligkeit gemerkt. Ist ein Kaestchen deutlich heller oder dunkler als
 // im Bild davor, hat sich dort etwas veraendert.
@@ -129,7 +193,6 @@ static int kbGeaenderteZellen(const uint8_t *neu) {
   }
   return zellen;
 }
-#endif
 
 // Optional: Flash-Lampe aus lassen, damit Voegel nicht erschrecken.
 static void blitzVorbereiten() {
@@ -185,10 +248,10 @@ bool kameraStarten() {
 }
 
 bool wlanVerbinden() {
-  Serial.printf("Verbinde mit WLAN \"%s\" ...\n", WLAN_NAME);
+  Serial.printf("Verbinde mit WLAN \"%s\" ...\n", einst.wlanName.c_str());
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
-  WiFi.begin(WLAN_NAME, WLAN_PASSWORT);
+  WiFi.begin(einst.wlanName.c_str(), einst.wlanPasswort.c_str());
 
   unsigned long start = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - start < 20000) {
@@ -220,7 +283,7 @@ bool fotoSenden() {
     HTTPClient http;
     WiFiClientSecure secure;
     WiFiClient plain;
-    String url = String(EMPFAENGER_Adresse) + "/foto?haus=" + String(VOGELHAUS_NAME);
+    String url = einst.empfaenger + "/foto?haus=" + einst.haus;
     if (url.startsWith("https://")) {
       secure.setInsecure();  // verschluesselt, ohne Zertifikatspruefung (fuer den Einstieg)
       http.begin(secure, url);
@@ -229,9 +292,9 @@ bool fotoSenden() {
     }
     http.setTimeout(20000);
     http.addHeader("Content-Type", "image/jpeg");
-    http.addHeader("X-Vogelhaus", String(VOGELHAUS_NAME));
-    if (strlen(GERAET_SCHLUESSEL) > 0) {
-      http.addHeader("X-Geraet-Schluessel", GERAET_SCHLUESSEL);
+    http.addHeader("X-Vogelhaus", einst.haus);
+    if (einst.schluessel.length() > 0) {
+      http.addHeader("X-Geraet-Schluessel", einst.schluessel);
     }
 
     int code = http.POST(fb->buf, fb->len);
@@ -245,21 +308,19 @@ bool fotoSenden() {
   return erfolg;
 }
 
-void schlafenLegen(bool mitZeitwecker) {
-#if PIR_VORHANDEN
-  // Warten, bis der Bewegungsmelder wieder "ruhig" ist, sonst wacht der
-  // ESP32 sofort wieder auf.
-  unsigned long start = millis();
-  while (digitalRead(PIR_PIN) == HIGH && millis() - start < 15000) {
-    delay(100);
+void schlafenLegen() {
+  if (einst.modus == 1) {
+    // Warten, bis der Bewegungsmelder wieder "ruhig" ist, sonst wacht der
+    // ESP32 sofort wieder auf.
+    unsigned long start = millis();
+    while (digitalRead(PIR_PIN) == HIGH && millis() - start < 15000) {
+      delay(100);
+    }
   }
-#else
-  (void)mitZeitwecker;
-#endif
 
-  // Optional: nach der Uhrzeit spaeter noch ein Foto (ohne PIR: immer).
-  int minuten = schlafMinuten();
-  if (mitZeitwecker && minuten > 0) {
+  int minuten = einst.intervall;
+  if (einst.modus == 0 && minuten < 1) minuten = 5;  // sonst klingelt die Uhr nie
+  if (minuten > 0) {
     esp_sleep_enable_timer_wakeup((uint64_t)minuten * 60ULL * 1000000ULL);
     Serial.printf("Gute Nacht. Naechstes Foto in %d Minuten.\n", minuten);
   } else {
@@ -270,7 +331,6 @@ void schlafenLegen(bool mitZeitwecker) {
   esp_deep_sleep_start();
 }
 
-#if KAMERA_BEWEGUNG
 // Dauerbetrieb ohne Tiefschlaf: Die Kamera bleibt wach, vergleicht ihre
 // Bilder und schickt bei einer Veraenderung ein Foto. Kehrt nie zurueck.
 static void kameraBewegungBetrieb() {
@@ -280,7 +340,10 @@ static void kameraBewegungBetrieb() {
     delay(10000);
     ESP.restart();
   }
-  if (!wlanVerbinden()) Serial.println("WLAN fehlt - ich probiere es gleich nochmal.");
+  if (!wlanVerbinden()) {
+    Serial.println("WLAN hat nicht geklappt - ich mache das Einrichtungs-WLAN auf.");
+    konfigurationsPortal();  // kehrt nicht zurueck
+  }
 
   unsigned long letztesFoto = 0;
   unsigned long letzterWlanVersuch = 0;
@@ -335,7 +398,177 @@ static void kameraBewegungBetrieb() {
     delay(KB_ABSTAND_MS);
   }
 }
-#endif
+
+// --- Einrichtungsseite (WLAN-Konfigurator) ---
+static WebServer portalServer(80);
+static DNSServer portalDns;
+static String wlanOptionen;
+static bool neuStarten = false;
+static unsigned long neuStartenAb = 0;
+
+static String htmlSicher(const String &text) {
+  String r = text;
+  r.replace("&", "&amp;");
+  r.replace("<", "&lt;");
+  r.replace(">", "&gt;");
+  r.replace("\"", "&quot;");
+  return r;
+}
+
+static String konfigSeite(const String &meldung, bool gut) {
+  String s;
+  s.reserve(5000);
+  s += F("<!DOCTYPE html><html lang=\"de\"><head><meta charset=\"utf-8\">"
+         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+         "<title>Vogelhaus einrichten</title><style>"
+         "body{font-family:system-ui,-apple-system,\"Segoe UI\",sans-serif;background:#0c1014;color:#eef4f8;margin:0;padding:24px;line-height:1.45}"
+         "main{max-width:620px;margin:0 auto}h1{font-size:1.65rem;margin:0 0 6px}"
+         "p.hinweis{color:#b9c9d6;margin:0 0 8px}"
+         "label{display:block;margin:16px 0 5px;font-weight:600}"
+         "input,select{width:100%;box-sizing:border-box;font-size:1.15rem;padding:12px;border-radius:10px;"
+         "border:2px solid #2a3844;background:#101820;color:#eef4f8}"
+         "button{margin-top:24px;width:100%;font-size:1.25rem;font-weight:700;padding:15px;border:none;border-radius:10px;background:#1f6feb;color:#fff}"
+         ".meldung{background:#3a1d1d;border:2px solid #7a3030;border-radius:10px;padding:10px 14px;margin:12px 0}"
+         ".gut{background:#16281c;border-color:#2c5a3a}.klein{color:#9fb2c1;font-size:.95rem;margin:4px 0 0}"
+         "</style></head><body><main><h1>Vogelhaus-Kamera einrichten</h1>");
+  if (meldung.length()) {
+    s += gut ? F("<p class=\"meldung gut\">") : F("<p class=\"meldung\">");
+    s += htmlSicher(meldung);
+    s += F("</p>");
+  }
+  s += F("<p class=\"hinweis\">Hier kommt alles rein, was die Kamera wissen muss: WLAN, Server, Name, Ausl&ouml;ser. "
+         "Sie merkt es sich und muss daf&uuml;r nie wieder neu bespielt werden.</p>"
+         "<form method=\"post\" action=\"/speichern\">"
+         "<label for=\"ssid\">WLAN aus der Liste</label>"
+         "<select id=\"ssid\" name=\"ssid\"><option value=\"\">- bitte ausw&auml;hlen -</option>");
+  s += wlanOptionen;
+  s += F("</select><label for=\"ssid_neu\">... oder WLAN-Name von Hand (falls er oben fehlt)</label>"
+         "<input id=\"ssid_neu\" name=\"ssid_neu\" maxlength=\"32\" value=\"\">"
+         "<label for=\"pass\">WLAN-Passwort (leer lassen = bisheriges Passwort bleibt)</label>"
+         "<input id=\"pass\" name=\"pass\" type=\"password\" maxlength=\"64\" value=\"\" autocomplete=\"off\">"
+         "<label for=\"url\">Server-Adresse</label>"
+         "<input id=\"url\" name=\"url\" maxlength=\"120\" placeholder=\"http://192.168.1.23:8000\" value=\"");
+  s += htmlSicher(einst.empfaenger);
+  s += F("\"><p class=\"klein\">Die Adresse vom Computer, auf dem der Empf&auml;nger l&auml;uft.</p>"
+         "<label for=\"haus\">Name vom Vogelhaus</label>"
+         "<input id=\"haus\" name=\"haus\" maxlength=\"24\" value=\"");
+  s += htmlSicher(einst.haus);
+  s += F("\"><label for=\"schluessel\">Ger&auml;teschl&uuml;ssel (nur wenn der Server einen verlangt)</label>"
+         "<input id=\"schluessel\" name=\"schluessel\" maxlength=\"80\" value=\"");
+  s += htmlSicher(einst.schluessel);
+  s += F("\"><label for=\"modus\">Wie soll die Kamera Fotos ausl&ouml;sen?</label>"
+         "<select id=\"modus\" name=\"modus\">"
+         "<option value=\"0\"");
+  if (einst.modus == 0) s += F(" selected");
+  s += F(">Zeitausl&ouml;ser: alle X Minuten ein Foto</option><option value=\"1\"");
+  if (einst.modus == 1) s += F(" selected");
+  s += F(">Bewegungsmelder (PIR an GPIO 13)</option><option value=\"2\"");
+  if (einst.modus == 2) s += F(" selected");
+  s += F(">Kamera-Bewegungssuche (bleibt wach, braucht USB-Strom)</option></select>"
+         "<label for=\"min\">Minuten (Zeitausl&ouml;ser; bei Bewegungsmelder zus&auml;tzlich alle X Minuten ein Kontrollfoto, 0 = aus)</label>"
+         "<input id=\"min\" name=\"min\" type=\"number\" min=\"0\" max=\"1440\" value=\"");
+  s += String(einst.intervall);
+  s += F("\"><button type=\"submit\">Speichern und neu starten</button></form></main></body></html>");
+  return s;
+}
+
+static String wlanOptionenBauen() {
+  String opt;
+  int n = WiFi.scanNetworks();
+  for (int i = 0; i < n && i < 20; i++) {
+    String name = WiFi.SSID(i);
+    if (name.length() == 0) continue;
+    opt += F("<option value=\"");
+    opt += htmlSicher(name);
+    opt += F("\">");
+    opt += htmlSicher(name);
+    opt += " (";
+    opt += String(WiFi.RSSI(i));
+    opt += F(" dBm)</option>");
+  }
+  WiFi.scanDelete();
+  return opt;
+}
+
+static void konfigurationsPortal() {
+  Serial.println();
+  Serial.println("=== Einrichtung: WLAN \"Vogelhaus-Setup\" oeffnen, dann http://192.168.4.1 ===");
+  WiFi.disconnect(true, false);
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.setSleep(false);
+  WiFi.softAP("Vogelhaus-Setup");
+  delay(100);
+  Serial.print("Einrichtungs-Adresse: http://");
+  Serial.println(WiFi.softAPIP());
+
+  portalDns.start(53, "*", WiFi.softAPIP());
+  wlanOptionen = wlanOptionenBauen();
+
+  portalServer.on("/", HTTP_GET, []() {
+    portalServer.send(200, "text/html; charset=utf-8", konfigSeite("", false));
+  });
+
+  portalServer.on("/speichern", HTTP_POST, []() {
+    String ssid = portalServer.arg("ssid_neu");
+    ssid.trim();
+    if (ssid.length() == 0) {
+      ssid = portalServer.arg("ssid");
+      ssid.trim();
+    }
+    String url = portalServer.arg("url");
+    url.trim();
+    while (url.endsWith("/")) url.remove(url.length() - 1);
+
+    if (ssid.length() == 0) {
+      portalServer.send(200, "text/html; charset=utf-8",
+                        konfigSeite("Bitte ein WLAN ausw&auml;hlen oder den Namen eintragen.", false));
+      return;
+    }
+    if (!url.startsWith("http://") && !url.startsWith("https://")) {
+      portalServer.send(200, "text/html; charset=utf-8",
+                        konfigSeite("Die Server-Adresse muss mit http:// oder https:// anfangen, z. B. http://192.168.1.23:8000", false));
+      return;
+    }
+
+    einst.wlanName = ssid;
+    if (portalServer.arg("pass").length() > 0) einst.wlanPasswort = portalServer.arg("pass");
+    einst.empfaenger = url;
+    einst.haus = portalServer.arg("haus");
+    einst.haus.trim();
+    if (einst.haus.length() == 0) einst.haus = String(VOGELHAUS_NAME);
+    einst.schluessel = portalServer.arg("schluessel");
+    einst.schluessel.trim();
+    int modus = portalServer.arg("modus").toInt();
+    einst.modus = (modus >= 0 && modus <= 2) ? (uint8_t)modus : 0;
+    long min = portalServer.arg("min").toInt();
+    if (min < 0) min = 0;
+    if (min > 1440) min = 1440;
+    einst.intervall = (uint16_t)min;
+
+    einstellungenSpeichern();
+    portalServer.send(200, "text/html; charset=utf-8",
+                      konfigSeite("Gespeichert! Die Kamera startet jetzt neu ...", true));
+    neuStartenAb = millis() + 1500;
+    neuStarten = true;
+  });
+
+  portalServer.onNotFound([]() {
+    portalServer.sendHeader("Location", String("http://") + WiFi.softAPIP().toString() + "/", true);
+    portalServer.send(302, "text/plain", "");
+  });
+  portalServer.begin();
+
+  while (true) {
+    portalDns.processNextRequest();
+    portalServer.handleClient();
+    if (neuStarten && (long)(millis() - neuStartenAb) >= 0) {
+      Serial.println("Neu starten ...");
+      delay(100);
+      ESP.restart();
+    }
+    delay(2);
+  }
+}
 
 void setup() {
   bootNummer++;
@@ -344,25 +577,29 @@ void setup() {
   Serial.println();
   Serial.printf("=== Vogelhaus-Kamera startet (Start Nr. %lu) ===\n", (unsigned long)bootNummer);
 
-#if KAMERA_BEWEGUNG
-  kameraBewegungBetrieb();  // bleibt wach, kein Tiefschlaf
-#endif
+  einstellungenLaden();
+  Serial.printf("Modus: %u, Intervall: %u Minuten, WLAN: %s\n",
+                einst.modus, einst.intervall, einst.wlanName.c_str());
+
+  if (einst.wlanName.length() == 0) {
+    Serial.println("Noch kein WLAN eingerichtet.");
+    konfigurationsPortal();  // kehrt nicht zurueck
+  }
+
+  if (einst.modus == 2) {
+    kameraBewegungBetrieb();  // bleibt wach, kein Tiefschlaf
+  }
 
   // War es der Bewegungsmelder oder ein Neustart?
   esp_sleep_wakeup_cause_t grund = esp_sleep_get_wakeup_cause();
   bool istTeststart = (grund != ESP_SLEEP_WAKEUP_EXT0 && grund != ESP_SLEEP_WAKEUP_TIMER);
   Serial.printf("Aufwachgrund: %d %s\n", (int)grund, istTeststart ? "(Testfoto)" : "");
 
-#if PIR_VORHANDEN
-  // Der Bewegungsmelder wird als Weckquelle eingerichtet.
-  pinMode(PIR_PIN, INPUT_PULLDOWN);
-  esp_sleep_enable_ext0_wakeup(PIR_PIN, 1);
-#else
-  Serial.println("Kein Bewegungsmelder eingestellt (PIR_VORHANDEN 0) - ich arbeite mit der Uhr.");
-#if (KONTROLLFOTO_ALLE_MINUTEN == 0)
-  Serial.println("Hinweis: KONTROLLFOTO_ALLE_MINUTEN ist 0 - ich nehme 5 Minuten.");
-#endif
-#endif
+  if (einst.modus == 1) {
+    // Der Bewegungsmelder wird als Weckquelle eingerichtet.
+    pinMode(PIR_PIN, INPUT_PULLDOWN);
+    esp_sleep_enable_ext0_wakeup(PIR_PIN, 1);
+  }
 
   blitzVorbereiten();
 
@@ -373,29 +610,22 @@ void setup() {
   }
 
   // Bei PIR-Ausloesung kurz warten, damit das Bild nicht verwackelt ist.
-  if (!istTeststart) delay(400);
+  if (!istTeststart && einst.modus == 1) delay(400);
 
   bool wlanOk = wlanVerbinden();
-  if (wlanOk) {
-    delay(300);
-    bool fotoOk = fotoSenden();
-    Serial.println(fotoOk ? "Foto wurde geschickt!" : "Foto konnte nicht geschickt werden.");
-  }
-
-  // Bei WLAN-Problemen nach 1 Minute noch einmal probieren.
   if (!wlanOk) {
-    Serial.println("Kein WLAN. Ich probiere es in 1 Minute nochmal.");
-    esp_sleep_enable_timer_wakeup(60ULL * 1000000ULL);
-    esp_deep_sleep_start();
+    Serial.println("WLAN hat nicht geklappt - ich mache das Einrichtungs-WLAN auf.");
+    konfigurationsPortal();  // kehrt nicht zurueck
   }
-
-  // Nach einem Fehler beim Senden ebenfalls in einer Minute nochmal.
-  // (Hier vereinfacht: wir schlafen normal weiter.)
+  delay(300);
+  bool fotoOk = fotoSenden();
+  Serial.println(fotoOk ? "Foto wurde geschickt!" : "Foto konnte nicht geschickt werden.");
 
   WiFi.disconnect(true);
-  schlafenLegen(true);
+  schlafenLegen();
 }
 
 void loop() {
-  // Wird nie erreicht: nach dem Foto geht der ESP32 in den Tiefschlaf.
+  // Wird nie erreicht: nach dem Foto geht der ESP32 in den Tiefschlaf
+  // (oder arbeitet im Dauerbetrieb in kameraBewegungBetrieb()).
 }

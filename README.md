@@ -16,10 +16,11 @@ versteht (mit einem Erwachsenen für Strom und Werkzeug):
 | `ANLEITUNG.md` | Schritt-für-Schritt-Anleitung in einfacher Sprache, mit Wörterbuch, Schaltplan, Fehlersuche und Tierschutz-Hinweisen |
 | `software/esp32cam-vogelhaus/` | Sketch für die Arduino IDE (ESP32-CAM „AI Thinker“ + Bewegungsmelder HC-SR501 an GPIO 13; geht auch **ohne** Sensor mit Zeitauslöser `PIR_VORHANDEN 0` oder mit Kamera-Bewegungssuche `KAMERA_BEWEGUNG 1` im Dauerbetrieb) |
 | `software/empfaenger/` | Kleiner Python-Empfänger für den Einstieg (nur Standardbibliothek, eine Galerie-Seite) |
-| `server/` | **Vollständiger Server in Go**: Galerie, Suche, Vogel-Erkennung per BYOK, OIDC-Anmeldung, TV-Ansicht (`/tv`), Dockerfile |
+| `server/` | **Vollständiger Server in Go**: Galerie, Suche, Vogel-Erkennung per BYOK, OIDC-Anmeldung, TV-Ansicht (`/tv`), **Webflasher** (`/flasher`) mit eingebetteter Firmware, Dockerfile |
 | `tv-app/` | **App für Samsung Smart TV** (Tizen-Web-App): fragt die Server-Adresse ab und öffnet die TV-Ansicht; Anleitung zum Bauen/Signieren |
 | `deploy/` | **Betriebsstapel** (Docker Compose) mit PicoIDP (OpenID Connect), Vogelhaus-Server und Caddy für HTTPS |
 | `docs/VOGELERKENNUNG.md` | Geprüfte Dienste zur Vogelbestimmung und wie BYOK funktioniert |
+| `server/static/flasher/` | Webflasher-Seite (`/flasher`), `manifest.json` und Firmware-Teile für esp-web-tools; Firmware daraus baut `software/esp32cam-vogelhaus/webflasher-bauen.sh` |
 
 ## Zwei Wege
 
@@ -45,9 +46,15 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
 - **Hardware:** ESP32-CAM (AI Thinker), HC-SR501 PIR-Sensor (optional – ohne ihn nimmt der Sketch per Zeitauslöser auf, oder sucht selbst per Bildvergleich im Dauerbetrieb mit USB-Strom), 5-V-Versorgung
 - **Ablauf:** PIR löst aus → ESP32-CAM wacht aus dem Tiefschlaf auf → Foto →
   HTTP-POST an den Server → Galerie
-- **Programmieren:** Arduino IDE mit dem Espressif-ESP32-Paket, Board
+- **Programmieren:** Entweder Arduino IDE mit dem Espressif-ESP32-Paket, Board
   „AI Thinker ESP32-CAM“, Einstellungen in `config.h` (Vorlage:
-  `config.h.example`)
+  `config.h.example`) – oder ohne Arduino-Programm direkt im Browser über
+  `https://<server>/flasher` (Chrome/Edge, esp-web-tools).
+- **Einrichten (WLAN-Konfigurator in der Kamera):** Beim ersten Start oder
+  wenn das WLAN nicht klappt, öffnet die Kamera das WLAN `Vogelhaus-Setup`.
+  Unter `http://192.168.4.1` stehen WLAN, Server-Adresse, Vogelhaus-Name,
+  Geräteschlüssel und Auslöser-Modus (Zeit / PIR / Kamera) zur Auswahl;
+  gespeichert wird im NVS der Kamera, ein Neubespielen ist nicht nötig.
 - **Python-Empfänger starten:** `python3 empfaenger.py` (Optionen: `--port`, `--ordner`)
 - **Go-Server:** `go test ./...`, Docker: `docker build -t vogelhaus-server ./server`
 - **OIDC:** PicoIDP `v0.9.4` im Compose-Stapel, selbst gebaut und in der eigenen Registry (`git.n0ne.de/till/picoidp`, per Digest festgenagelt; siehe `deploy/picoidp-selbstbau.md`); Redirect-URI `<BASE_URL>/auth/callback`
@@ -56,9 +63,16 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
 
 - `empfaenger.py` wurde mit einem echten JPEG per HTTP-POST getestet
   (Antwort 201, Datei gespeichert, Galerie zeigt das Bild).
-- Der Sketch wurde mit `arduino-cli 1.6.1` gegen `esp32:esp32` 4.0.0 für das
-  Board `esp32:esp32:esp32cam` übersetzt (1.205.062 Bytes, 38 % des
-  Programmspeichers). Hardware-Lauf auf einem echten ESP32-CAM steht noch aus.
+- Der Sketch (mit Einrichtungsseite im NVS) wurde mit `arduino-cli 1.6.1`
+  gegen `esp32:esp32` 4.0.0 für das Board `esp32:esp32:esp32cam` übersetzt
+  (1.254.958 Bytes, 39 % des Programmspeichers). Hardware-Lauf auf einem
+  echten ESP32-CAM (inkl. Aufspielen per Webflasher und Bedienung der
+  Einrichtungsseite) steht noch aus.
+- Webflasher im Browser geprüft: `/flasher` leitet auf `/static/flasher/`,
+  `esp-web-install-button` (esp-web-tools 10.5.2 vom CDN) ist geladen und
+  zeigt „Connect“, `manifest.json` (ESP32, vier Teile mit Offsets 0x1000,
+  0x8000, 0xe000, 0x10000) und alle vier Firmware-Dateien kommen mit 200 an.
+  Belegt per `go test` (TestWebflasher) und Browser.
 - Der Go-Server hat Tests (`go test ./...`): Upload, Suche, verschlüsselte
   BYOK-Ablage, Erkennung gegen nachgebaute Anbieter, vollständiger
   OIDC-Anmeldeweg mit State/Nonce/PKCE, Gruppenbeschränkung, CSRF, Abmeldung.

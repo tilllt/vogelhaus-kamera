@@ -3,6 +3,11 @@
 //  Diese Datei heisst config.h.example.
 //  Kopiere sie und nenne die Kopie "config.h".
 //  Dann trage unten deine eigenen Werte ein.
+//
+//  Bequemer ohne neues Hochladen: Die Kamera oeffnet beim ersten Start (oder
+//  wenn das WLAN nicht klappt) das WLAN "Vogelhaus-Setup". Auf
+//  http://192.168.4.1 werden WLAN, Server, Name und Modus eingetragen; die
+//  Werte hier sind nur die Startwerte, bis einmal gespeichert wurde.
 // =====================================================================
 
 // 1) Wie heisst dein WLAN und wie lautet das Passwort?

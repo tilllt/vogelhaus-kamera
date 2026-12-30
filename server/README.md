@@ -65,6 +65,8 @@ Siehe `../deploy/README.md`. Kurzfassung der Umgebungsvariablen:
 | `POST /verwaltung/erkennung/test` | Admin + CSRF | Testbild an den aktiven Dienst |
 | `GET /anmelden`, `GET /auth/callback`, `POST /abmelden` | — | OIDC-Anmeldung (Code + PKCE S256) und Abmeldung |
 | `GET /healthz` | — | Lebenszeichen (DB erreichbar) |
+| `GET /flasher` → `/static/flasher/` | frei | Webflasher-Seite für den ESP32-CAM (Chrome/Edge; Firmware-Teile unter `firmware/`, `manifest.json`) |
+| `GET /static/...` | frei | CSS, Skripte, Webflasher und Firmware-Teile (eingebettet, keine Zugangsdaten) |
 
 Suche: mehrere Wörter werden UND-verknüpft und suchen in Art,
 wissenschaftlichem Namen, Haus, Notiz und Dateiname (Groß-/Kleinschreibung

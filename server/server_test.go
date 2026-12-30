@@ -868,3 +868,77 @@ func TestTVGeraeteAnmeldungAbgelehnt(t *testing.T) {
 		t.Fatalf("erwartet abgelehnt, war %v", d)
 	}
 }
+
+
+func TestWebflasher(t *testing.T) {
+	_, srv := testApp(t, nil)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+	// Kurzadresse leitet um.
+	resp, err := client.Get(srv.URL + "/flasher")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 302 || resp.Header.Get("Location") != "/static/flasher/" {
+		t.Fatalf("/flasher: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	resp, _ = client.Get(srv.URL + "/flasher/manifest.json")
+	resp.Body.Close()
+	if resp.StatusCode != 302 || resp.Header.Get("Location") != "/static/flasher/manifest.json" {
+		t.Fatalf("/flasher/manifest.json: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	}
+
+	// Seite, Manifest und Firmware-Teile sind ohne Anmeldung da.
+	resp, err = http.Get(srv.URL + "/static/flasher/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seite, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(string(seite), "esp-web-install-button") {
+		t.Fatalf("/static/flasher/: HTTP %d", resp.StatusCode)
+	}
+	if !strings.Contains(string(seite), "esp-web-tools") {
+		t.Error("Flasher-Seite laedt esp-web-tools nicht")
+	}
+
+	resp, err = http.Get(srv.URL + "/static/flasher/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	var m struct {
+		Builds []struct {
+			ChipFamily string `json:"chipFamily"`
+			Parts      []struct {
+				Path   string `json:"path"`
+				Offset int    `json:"offset"`
+			} `json:"parts"`
+		} `json:"builds"`
+	}
+	if err := json.Unmarshal(manifest, &m); err != nil {
+		t.Fatalf("manifest.json kein JSON: %v", err)
+	}
+	if len(m.Builds) != 1 || m.Builds[0].ChipFamily != "ESP32" || len(m.Builds[0].Parts) != 4 {
+		t.Fatalf("manifest.json unerwartet: %s", manifest)
+	}
+	if m.Builds[0].Parts[0].Offset != 0x1000 || m.Builds[0].Parts[3].Offset != 0x10000 {
+		t.Errorf("Offsets stimmen nicht: %+v", m.Builds[0].Parts)
+	}
+	for _, part := range m.Builds[0].Parts {
+		r, err := http.Get(srv.URL + "/static/flasher/" + part.Path)
+		if err != nil {
+			t.Fatalf("%s: %v", part.Path, err)
+		}
+		daten, _ := io.ReadAll(r.Body)
+		r.Body.Close()
+		if r.StatusCode != 200 || len(daten) < 1000 {
+			t.Errorf("%s: HTTP %d, %d Bytes", part.Path, r.StatusCode, len(daten))
+		}
+		if strings.HasSuffix(part.Path, "bootloader.bin") && daten[0] != 0xE9 {
+			t.Errorf("bootloader.bin faengt nicht mit 0xE9 an, sondern 0x%02x", daten[0])
+		}
+	}
+}

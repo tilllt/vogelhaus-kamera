@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vogelhaus-Kamera aufspielen</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #0c1014; color: #eef4f8;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.55;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 1.9rem; margin: 0 0 6px; }
+  h2 { font-size: 1.3rem; margin: 34px 0 8px; }
+  p.lead { color: #b9c9d6; margin: 0 0 18px; }
+  .box { background: #131a21; border: 2px solid #24303b; border-radius: 14px; padding: 18px 20px; margin: 16px 0; }
+  .warn { background: #2a2312; border-color: #6b5a1e; }
+  ol, ul { padding-left: 22px; }
+  li { margin: 6px 0; }
+  code { background: #101820; border: 1px solid #2a3844; border-radius: 6px; padding: 1px 6px; font-size: 0.95em; }
+  a { color: #6fc2ff; }
+  esp-web-install-button { display: inline-block; margin-top: 6px; }
+  esp-web-install-button button {
+    font: inherit; font-size: 1.2rem; font-weight: 700; color: #fff; background: #1f6feb;
+    border: none; border-radius: 10px; padding: 13px 26px; cursor: pointer;
+  }
+  .klein { color: #9fb2c1; font-size: 0.95rem; }
+  .pin { display: inline-block; background: #101820; border: 1px solid #2a3844; border-radius: 6px; padding: 1px 7px; font-family: ui-monospace, monospace; }
+</style>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js"></script>
+</head>
+<body>
+<main>
+  <h1>Vogelhaus-Kamera aufspielen</h1>
+  <p class="lead">Hier kommt das Programm für den ESP32-CAM direkt aus dem Browser auf die Platine. Du brauchst kein Arduino-Programm dafür.</p>
+
+  <div class="box warn">
+    <strong>Was du brauchst:</strong> einen Computer mit <strong>Chrome</strong> oder <strong>Edge</strong>
+    (Firefox und Handys können das nicht), ein USB-Datenkabel und den ESP32-CAM mit USB-Adapter.
+    Die Seite muss über <code>https://</code> oder <code>localhost</code> geöffnet sein.
+  </div>
+
+  <h2>1. Vorbereiten</h2>
+  <ol>
+    <li>Stecke den ESP32-CAM an den USB-Adapter und den Adapter an den Computer.</li>
+    <li>Beim ESP32-CAM gibt es keinen Knopf für den Programmiermodus: Verbinde <span class="pin">IO0</span> mit <span class="pin">GND</span> (ein kurzes Kabel als Brücke).</li>
+    <li>Drücke einmal kurz <span class="pin">RST</span> (Reset) und lasse die Brücke <span class="pin">IO0–GND</span> so lange dran, bis das Aufspielen fertig ist.</li>
+  </ol>
+
+  <h2>2. Aufspielen</h2>
+  <p>Klicke auf <strong>Verbinden</strong> (unten erscheint der Knopf der Aufspiel-Hilfe), wähle im Fenster den USB-Anschluss des ESP32-CAM aus und warte, bis „Installation complete“ (bzw. „Installiert“) steht.</p>
+  <div class="box">
+    <esp-web-install-button manifest="manifest.json"></esp-web-install-button>
+    <p class="klein">Der Knopf heißt je nach Sprache „Connect“ / „Install“ / „Verbinden“.
+    Falls dein Browser das nicht kann, sagt der Knopf das – nimm dann Chrome oder Edge auf einem Computer.</p>
+  </div>
+
+  <h2>3. Fertig einrichten (WLAN-Seite)</h2>
+  <p>Das Programm enthält schon die Einrichtungsseite. Nach dem Aufspielen:</p>
+  <ol>
+    <li>Die Brücke <span class="pin">IO0–GND</span> entfernen und den ESP32-CAM neu starten (Reset drücken oder kurz vom Strom nehmen).</li>
+    <li>Mit Handy oder Computer das WLAN <strong>Vogelhaus-Setup</strong> suchen und verbinden (es ist offen, ohne Passwort).</li>
+    <li>Im Browser <code>http://192.168.4.1</code> öffnen – dort ist die Einrichtungsseite: WLAN aus der Liste wählen, Passwort, Server-Adresse, Name vom Vogelhaus, Auslöser (Zeit / Bewegungsmelder / Kamera) eintragen und speichern.</li>
+    <li>Die Kamera startet neu, verbindet sich mit deinem WLAN und macht ein Testfoto. Ab jetzt erscheint es in der Galerie.</li>
+  </ol>
+  <p class="klein">Klappt das WLAN später nicht (anderer Router, neues Passwort), macht die Kamera beim nächsten Start wieder das WLAN <strong>Vogelhaus-Setup</strong> auf – du musst sie nie neu aufspielen.</p>
+
+  <h2>Gut zu wissen</h2>
+  <ul>
+    <li>Das WLAN muss <strong>2,4 GHz</strong> haben, 5 GHz klappt nicht.</li>
+    <li>Die Firmware hier hat <strong>keine Geheimnisse</strong> eingebaut; alles Persönliche trägst du in der Einrichtungsseite ein.</li>
+    <li>Für Bastler: Die Firmware baut man mit <code>software/esp32cam-vogelhaus/webflasher-bauen.sh</code>, die Teile liegen unter <code>firmware/</code>.</li>
+  </ul>
+  <p><a href="/">Zurück zur Galerie</a></p>
+</main>
+</body>
+</html>

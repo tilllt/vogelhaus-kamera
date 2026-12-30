@@ -74,6 +74,20 @@ Das ist praktisch, weil du keinen Bewegungsmelder brauchst. Aber du musst wissen
 
 So schaltest du es ein: In der `config.h` `#define KAMERA_BEWEGUNG 1` setzen. In diesem Modus gibt es kein Testfoto beim Start; die Kamera schaut sofort los. `PIR_VORHANDEN` und `KONTROLLFOTO_ALLE_MINUTEN` werden dann nicht gebraucht.
 
+## 2d. Extra: Aufspielen im Browser und Einrichten per Handy (Webflasher)
+
+Du brauchst kein Arduino-Programm auf dem Computer. Der große Server bringt eine Aufspiel-Seite mit: `https://<dein-server>/flasher`.
+
+1. Öffne die Seite auf einem Computer mit **Chrome** oder **Edge** (das klappt nur dort).
+2. Verbinde den ESP32-CAM mit dem USB-Adapter und mache eine Brücke von **IO0** nach **GND**. Drücke kurz **RST** und lasse die Brücke dran.
+3. Auf der Seite **Verbinden** anklicken, im Fenster den USB-Anschluss auswählen und warten, bis das Aufspielen fertig ist.
+4. Brücke wegnehmen und den ESP32-CAM neu starten (Reset oder kurz vom Strom).
+5. Mit dem Handy oder Computer das WLAN **Vogelhaus-Setup** suchen und verbinden (es ist offen). Dann im Browser `http://192.168.4.1` öffnen.
+6. Auf der Einrichtungsseite ausfüllen: WLAN aus der Liste (2,4 GHz!), WLAN-Passwort, Server-Adresse, Name vom Vogelhaus und wie die Kamera auslösen soll (Zeitauslöser / Bewegungsmelder / Kamera-Bewegungssuche). **Speichern** drücken.
+7. Die Kamera startet neu, verbindet sich mit deinem WLAN und macht ein Testfoto.
+
+**Praktisch:** Die Einstellungen bleiben in der Kamera gespeichert. Wenn du später ein anderes WLAN oder einen anderen Server willst, musst du nichts neu aufspielen: Schon beim Start, spätestens wenn das WLAN nicht klappt, macht die Kamera wieder das WLAN **Vogelhaus-Setup** auf. Die Seite zeigt dein Passwort nicht an – leer lassen heißt „Passwort bleibt wie es war“.
+
 ## 3. Was du brauchst
 
 Frag vorher einen Erwachsenen, ob du mitmachen darfst – besonders beim Strom

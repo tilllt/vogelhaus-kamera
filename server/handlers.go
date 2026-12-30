@@ -131,6 +131,17 @@ func (a *App) Routen() {
 	m.HandleFunc("GET /healthz", a.Healthz)
 	// embed.FS traegt die Pfade bereits mit "static/..." - FileServer trifft sie unter /static/.
 	m.Handle("GET /static/", http.FileServer(http.FS(webDateien)))
+	// Kurze Adresse fuer den Webflasher: /flasher -> /static/flasher/
+	m.HandleFunc("GET /flasher", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/static/flasher/", http.StatusFound)
+	})
+	m.HandleFunc("GET /flasher/{rest...}", func(w http.ResponseWriter, r *http.Request) {
+		ziel := "/static/flasher/"
+		if rest := r.PathValue("rest"); rest != "" {
+			ziel += rest
+		}
+		http.Redirect(w, r, ziel, http.StatusFound)
+	})
 }
 
 func (a *App) Healthz(w http.ResponseWriter, r *http.Request) {
