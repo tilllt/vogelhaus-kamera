@@ -1,5 +1,7 @@
 # Betriebsstapel: Vogelhaus-Server + PicoIDP + Caddy (TLS)
 
+> Diese Instanz läuft auf dem n0ne-VPS bereits mit Traefik und Authentik: siehe [`n0ne-vps.md`](n0ne-vps.md).
+
 Dieser Stapel bringt alles mit, was für den Betrieb nötig ist:
 
 | Dienst | Aufgabe | Adresse |

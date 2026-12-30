@@ -9,6 +9,8 @@ versteht (mit einem Erwachsenen für Strom und Werkzeug):
 
 ➡️ **[ANLEITUNG.md](ANLEITUNG.md)**
 
+➡️ **Live-Instanz:** [vogelhaus.n0ne.de](https://vogelhaus.n0ne.de) (Anmeldung über `auth.n0ne.de`; Betriebsbeschreibung in [`deploy/n0ne-vps.md`](deploy/n0ne-vps.md))
+
 ➡️ **Webflasher (im Browser aufspielen, ohne Arduino):** [tilllt.github.io/vogelhaus-kamera](https://tilllt.github.io/vogelhaus-kamera/) – veröffentlicht als GitHub-Pages-Seite direkt aus diesem Repo (`.github/workflows/pages.yml`), ohne Anmeldung. Alternativ liefert der Go-Server dieselbe Seite unter `https://<server>/flasher`.
 
 ## Was ist drin?
