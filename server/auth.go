@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -42,6 +43,11 @@ type Auth struct {
 	OAuth     *oauth2.Config
 	EndeURL   string
 	Templates *template.Template
+
+	// Geräte-Anmeldung (RFC 8628) für Fernseher ohne Tastatur.
+	GeraeteEndpunkt string
+	geraeteMu       sync.Mutex
+	geraete         map[string]*geraeteAuftrag
 }
 
 const (
@@ -50,10 +56,14 @@ const (
 )
 
 func AuthEinrichten(ctx context.Context, k Konfig, store *Store) (*Auth, error) {
-	a := &Auth{K: k, Store: store, Dev: k.AuthDev}
+	a := &Auth{K: k, Store: store, Dev: k.AuthDev, geraete: map[string]*geraeteAuftrag{}}
 	if k.AuthDev {
 		log.Println("WARNUNG: AUTH_DEV=1 – Anmeldung ist ausgeschaltet (nur fuer lokale Tests)")
 		return a, nil
+	}
+	if len(k.OIDCScopes) == 0 {
+		k.OIDCScopes = []string{"openid", "profile", "email"}
+		a.K.OIDCScopes = k.OIDCScopes
 	}
 	provider, err := oidc.NewProvider(ctx, k.OIDCIssuer)
 	if err != nil {
@@ -69,10 +79,12 @@ func AuthEinrichten(ctx context.Context, k Konfig, store *Store) (*Auth, error) 
 		Scopes:       k.OIDCScopes,
 	}
 	var disc struct {
-		EndSessionEndpoint string `json:"end_session_endpoint"`
+		EndSessionEndpoint          string `json:"end_session_endpoint"`
+		DeviceAuthorizationEndpoint string `json:"device_authorization_endpoint"`
 	}
 	_ = provider.Claims(&disc)
 	a.EndeURL = disc.EndSessionEndpoint
+	a.GeraeteEndpunkt = disc.DeviceAuthorizationEndpoint
 	return a, nil
 }
 
@@ -239,23 +251,30 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Neue Sitzung anlegen, alte Sitzung (falls vorhanden) verwerfen.
-	a.abmeldenLokal(r)
-	token := zufallBase64(32)
-	hash := tokenHash(token)
-	csrf := zufallBase64(24)
-	err = a.Store.SitzungAnlegen(r.Context(), Sitzung{
-		TokenHash: hash, Sub: idTok.Subject, Email: ans.Email, Name: name,
-		Gruppen: ans.Groups, CSRF: csrf, Ablauf: time.Now().Add(SitzungsDauer),
-		IDToken: rohID,
-	})
-	if err != nil {
+	if err := a.sitzungAnlegen(w, r, idTok.Subject, ans.Email, name, ans.Groups, rohID); err != nil {
 		log.Printf("Sitzung speichern: %v", err)
 		http.Error(w, "Sitzung konnte nicht gespeichert werden", http.StatusInternalServerError)
 		return
 	}
-	a.cookieSetzen(w, cookieSitzung, token, int(SitzungsDauer.Seconds()))
 	a.cookieSetzen(w, cookieAnmeldung, "", -1)
 	http.Redirect(w, r, "/", http.StatusFound)
+}
+
+// sitzungAnlegen erzeugt eine Sitzung in der Datenbank und setzt das Cookie.
+func (a *Auth) sitzungAnlegen(w http.ResponseWriter, r *http.Request, sub, email, name string, gruppen []string, idToken string) error {
+	a.abmeldenLokal(r)
+	token := zufallBase64(32)
+	csrf := zufallBase64(24)
+	err := a.Store.SitzungAnlegen(r.Context(), Sitzung{
+		TokenHash: tokenHash(token), Sub: sub, Email: email, Name: name,
+		Gruppen: gruppen, CSRF: csrf, Ablauf: time.Now().Add(SitzungsDauer),
+		IDToken: idToken,
+	})
+	if err != nil {
+		return err
+	}
+	a.cookieSetzen(w, cookieSitzung, token, int(SitzungsDauer.Seconds()))
+	return nil
 }
 
 func tokenHash(token string) string {

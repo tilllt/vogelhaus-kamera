@@ -43,6 +43,7 @@ func AppNeu(ctx context.Context, k Konfig) (*App, error) {
 		store.Schliessen()
 		return nil, err
 	}
+	k.OIDCScopes = auth.K.OIDCScopes
 	a := &App{K: k, Store: store, Auth: auth, Erkennung: ErkennungNeu(k, store)}
 	if err := a.templatesLaden(); err != nil {
 		store.Schliessen()
@@ -58,6 +59,14 @@ func (a *App) templatesLaden() error {
 	for _, s := range seiten {
 		t, err := template.New("layout").Funcs(bildFuncs).ParseFS(webDateien,
 			"templates/layout.html", "templates/"+s+".html")
+		if err != nil {
+			return fmt.Errorf("Vorlage %s: %w", s, err)
+		}
+		a.Templates[s] = t
+	}
+	// Der Fernseher hat eigene, vollstaendige Seiten ohne die normale Kopfzeile.
+	for _, s := range []string{"tv", "tv_anmelden"} {
+		t, err := template.New("layout").Funcs(bildFuncs).ParseFS(webDateien, "templates/"+s+".html")
 		if err != nil {
 			return fmt.Errorf("Vorlage %s: %w", s, err)
 		}
@@ -112,6 +121,10 @@ func (a *App) Routen() {
 	m.HandleFunc("GET /verwaltung", a.Auth.MitAdmin(a.Verwaltung))
 	m.HandleFunc("POST /verwaltung/erkennung", a.Auth.MitAdmin(a.VerwaltungSpeichern))
 	m.HandleFunc("POST /verwaltung/erkennung/test", a.Auth.MitAdmin(a.VerwaltungTesten))
+	m.HandleFunc("GET /tv", a.MitTVAnmeldung(a.TVSeite))
+	m.HandleFunc("GET /tv/anmelden", a.TVAnmeldenSeite)
+	m.HandleFunc("POST /tv/anmelden/start", a.TVAnmeldenStart)
+	m.HandleFunc("GET /tv/anmelden/status", a.TVAnmeldenStatus)
 	m.HandleFunc("GET /anmelden", a.Auth.Anmelden)
 	m.HandleFunc("GET /auth/callback", a.Auth.Callback)
 	m.HandleFunc("POST /abmelden", a.Auth.MitAnmeldung(a.AbMelden))

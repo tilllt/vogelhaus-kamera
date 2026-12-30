@@ -332,7 +332,26 @@ Bewegung ──▶ PIR-Sensor meldet „Besuch!“ (auf GPIO 13)
 
 ---
 
-## 12. Wo ist was im Projekt?
+## 12. Am Fernseher anschauen
+
+Du kannst die Fotos auch auf dem Fernseher sehen!
+
+- **So geht es am einfachsten:** Öffne auf dem Fernseher den Browser (die App
+  heißt oft „Internet“) und tippe die Adresse von eurem Vogelhaus-Server ein,
+  dann ein Schrägstrich und `tv` – zum Beispiel `https://vogelhaus.example.com/tv`.
+- Auf dem Fernseher brauchst du keine Tastatur: Mit den Pfeiltasten auf der
+  Fernbedienung fährst du durch die Bilder. **OK** macht ein Bild groß.
+  **Zurück** bringt dich wieder raus.
+- Damit der Fernseher hinein darf, zeigt er dir einen **Code**. Den Code
+  tippst du auf dem Handy oder Computer auf der Seite vom Anmeldedienst ein
+  und bestätigst ihn. Danach ist der Fernseher angemeldet.
+- Wer möchte, kann auch eine eigene Fernseher-App installieren. Wie das geht,
+  steht in `tv-app/README.md` – das ist eher etwas für Erwachsene.
+
+**Wichtig:** Die Fernseher-Seite funktioniert nur, wenn der große Server
+läuft (`server/` und `deploy/`). Der kleine Python-Empfänger kann das nicht.
+
+## 13. Wo ist was im Projekt?
 
 ```
 README.md                      Startseite mit Überblick
@@ -345,6 +364,7 @@ software/
     empfaenger.py              Das Empfänger-Programm für den Computer
 server/                        Großer Server in Go (Galerie durchsuchen,
                                Vogel-Erkennung, Anmeldung) – für Erwachsene
+tv-app/                        App für Samsung-Fernseher – für Erwachsene
 deploy/                        Wie man den großen Server mit PicoIDP
                                (Anmeldung) startet – für Erwachsene
 docs/VOGELERKENNUNG.md         Welche Dienste Vögel erkennen können

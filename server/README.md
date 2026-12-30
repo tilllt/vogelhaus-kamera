@@ -55,6 +55,8 @@ Siehe `../deploy/README.md`. Kurzfassung der Umgebungsvariablen:
 |----------------|--------|-------|
 | `POST /foto?haus=<name>` | Gerätetoken (wenn gesetzt) | JPEG-Upload (`Content-Type: image/jpeg`, max. 10 MB); Antwort `201` |
 | `GET /` | angemeldet | Galerie mit Suchfeld, Datum von/bis, Haus, Status, Blättern |
+| `GET /tv` | angemeldet | TV-Ansicht: große Kacheln, Steuerkreuz/OK/Zurück, Filterleiste, aktualisiert alle 60 s von selbst |
+| `GET /tv/anmelden`, `POST /tv/anmelden/start`, `GET /tv/anmelden/status` | — | Code-Anmeldung für Fernseher (OAuth-Gerätecode, RFC 8628): Code anzeigen, auf Bestätigung warten, Sitzung setzen |
 | `GET /foto/{id}` | angemeldet | Einzelfoto, Art eintragen/bestätigen, Notiz, neu erkennen, löschen (Admin) |
 | `GET /bild/{id}` | angemeldet | das JPEG |
 | `GET /api/fotos?q=&von=&bis=&haus=&status=&seite=&pro_seite=` | angemeldet | Liste als JSON (max. 200 pro Seite) |
@@ -109,6 +111,12 @@ Was die Dienste können, was sie kosten und welche Alternativen geprüft wurden:
 - CSRF-Schutz für alle Formulare (Sitzungs-Token + `Sec-Fetch-Site`-Prüfung).
 - Abmeldung löscht die Sitzung und leitet, wenn der Anbieter es anbietet, an
   dessen `end_session_endpoint` weiter.
+- Fernseher melden sich per Gerätecode an (`/tv/anmelden`): der Server holt
+  sich beim Anbieter Code und Abfrageintervall (`device_authorization_endpoint`),
+  die Warte-Seite fragt gebündelt nach (Intervall wird eingehalten, `slow_down`
+  verlängert es), und bei Erfolg wird dieselbe Sitzung wie beim Browser-Login
+  angelegt. Voraussetzung: der OIDC-Client darf
+  `urn:ietf:params:oauth:grant-type:device_code`.
 - Upload nur mit gültigem Gerätetoken (wenn `DEVICE_TOKEN` gesetzt), JPEG-Prüfung
   anhand der Magic Bytes, Größenbegrenzung 10 MB.
 - Sicherheitskopfzeilen, keine externen Ressourcen in den Seiten.
@@ -123,7 +131,8 @@ go test ./...
 Abgedeckt: Gerätetoken und Upload, Galerie/Suche/API, verschlüsselte
 BYOK-Ablage, Erkennung gegen nachgebaute OpenAI- und iNaturalist-Server
 (inkl. Fehlerfall), vollständiger OIDC-Anmeldeweg mit State/Nonce/PKCE gegen
-einen Test-Anbieter, Gruppenverbot, CSRF und Abmeldung.
+einen Test-Anbieter, Gruppenverbot, CSRF und Abmeldung, TV-Ansicht und
+Gerätecode-Anmeldung (Intervall, Bestätigung, Ablehnung).
 
 ## Docker
 

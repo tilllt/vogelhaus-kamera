@@ -1,0 +1,30 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Titel}}</title>
+<link rel="stylesheet" href="/static/tv.css">
+<script src="/static/tv_anmelden.js" defer></script>
+</head>
+<body class="tv tv-anmeldung"
+      {{if .Auftrag}}data-status-url="/tv/anmelden/status?k={{.Kette}}" data-intervall="2"{{end}}>
+<main class="anmeldung">
+  <h1>Vogelhaus am Fernseher</h1>
+  {{if .Fehler}}<p class="anmeldung-fehler">{{.Fehler}}</p>{{end}}
+
+  {{if .Auftrag}}
+    <p class="anmeldung-text">Öffne auf Handy oder Computer diese Adresse und bestätige den Code:</p>
+    <p class="anmeldung-url"><a href="{{.Auftrag.VerificationURI2}}" target="_blank" rel="noreferrer">{{.Auftrag.VerificationURI}}</a></p>
+    <p class="anmeldung-code" aria-label="Anmeldecode">{{.Auftrag.UserCode}}</p>
+    <p class="anmeldung-text" id="anmeldung-status" role="status">Warte auf Bestätigung …</p>
+    <p><a class="anmeldung-neu" href="/tv/anmelden">Neuen Code holen</a></p>
+  {{else}}
+    <p class="anmeldung-text">Damit der Fernseher die Galerie zeigen darf, braucht er eine kurze Bestätigung auf deinem Handy oder Computer.</p>
+    <form method="post" action="/tv/anmelden/start">
+      <button type="submit" class="anmeldung-knopf">Code anzeigen</button>
+    </form>
+  {{end}}
+</main>
+</body>
+</html>{{end}}

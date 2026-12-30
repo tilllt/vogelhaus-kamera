@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="de.mekotools.vogelhaus" version="1.0.0" viewmodes="maximized">
+  <name>Vogelhaus</name>
+  <description>Die Vogelhaus-Galerie am Samsung Smart TV</description>
+  <author href="https://mekotools.de">MekoTools</author>
+  <icon src="icon.png"/>
+  <content src="index.html"/>
+
+  <feature name="http://tizen.org/feature/screen.size.all"/>
+  <feature name="http://tizen.org/feature/network.internet"/>
+
+  <!-- Die App öffnet die Galerie auf dem eigenen Server: beliebige Adresse erlauben. -->
+  <access origin="*" subdomains="true"/>
+  <tizen:allow-navigation>*</tizen:allow-navigation>
+
+  <tizen:application id="vhkgallery.vogelhaus" package="vhkgallery" required_version="2.5"/>
+  <tizen:profile name="tv-samsung"/>
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:setting screen-orientation="landscape" background-support="disable"
+                 encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

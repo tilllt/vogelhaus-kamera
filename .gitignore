@@ -12,3 +12,4 @@ __pycache__/
 server/data/
 server/fotos/
 deploy/.env
+tv-app/*.wgt

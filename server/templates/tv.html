@@ -1,0 +1,44 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Titel}}</title>
+<link rel="stylesheet" href="/static/tv.css">
+<script src="/static/tv.js" defer></script>
+</head>
+<body class="tv">
+<header class="tv-kopf">
+  <div class="tv-titel">Vogelhaus</div>
+  <nav class="tv-filter" aria-label="Filter">
+    <a href="/tv" class="chip{{if and (eq .Haus "") (eq .Status "")}} aktiv{{end}}">Alle</a>
+    {{range .Haeuser}}<a href="/tv?haus={{.}}" class="chip{{if eq . $.Haus}} aktiv{{end}}">{{.}}</a>{{end}}
+    <a href="/tv?status=vorschlag" class="chip{{if eq .Status "vorschlag"}} aktiv{{end}}">Vorschläge</a>
+    <a href="/tv?status=bestaetigt" class="chip{{if eq .Status "bestaetigt"}} aktiv{{end}}">Bestätigt</a>
+  </nav>
+  <div class="tv-uhr" id="tv-uhr"></div>
+</header>
+
+<main id="tv-buehne" data-api="/api/fotos" data-haus="{{.Haus}}" data-status="{{.Status}}">
+  <p id="tv-hinweis" class="tv-hinweis" role="status"></p>
+  <section id="tv-gitter" class="tv-gitter" aria-label="Vogelfotos"></section>
+  <p id="tv-leer" class="tv-leer" hidden>Noch keine Fotos. Sobald ein Vogel vor die Kamera kommt, erscheint es hier.</p>
+</main>
+
+<div id="tv-overlay" class="tv-overlay" hidden>
+  <img id="tv-gross" alt="">
+  <div class="tv-info">
+    <strong id="tv-art"></strong>
+    <span id="tv-meta"></span>
+    <span id="tv-notiz"></span>
+  </div>
+</div>
+
+<footer class="tv-hilfe">
+  <span>OK = groß ansehen</span>
+  <span>◀ ▶ blättern</span>
+  <span>Zurück = schließen</span>
+</footer>
+<noscript><p class="tv-leer">Fuer den Fernseher wird JavaScript gebraucht.</p></noscript>
+</body>
+</html>{{end}}

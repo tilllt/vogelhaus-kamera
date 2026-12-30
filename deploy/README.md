@@ -40,6 +40,9 @@ mit Digest ein (z. B. `ghcr.io/mekotools/vogelhaus-server@sha256:…`).
    - Name: `Vogelhaus`
    - Redirect-URI: `https://<VOGEL_DOMAIN>/auth/callback`
    - PKCE: **an** (der Server schickt S256)
+   - Grant-Arten: Authorization Code **und** Gerätecode
+     (`urn:ietf:params:oauth:grant-type:device_code`), damit sich der
+     Samsung-Fernseher per Code anmelden kann
    - Wer darf sich anmelden: die gewünschten Gruppen/Personen
 3. Client-ID und Secret in die `.env` eintragen (`OIDC_CLIENT_ID`,
    `OIDC_CLIENT_SECRET`) und den Server neu starten:
@@ -62,6 +65,15 @@ In der `config.h` der ESP32-CAM (siehe `../software/esp32cam-vogelhaus`):
 
 Der Server nimmt Fotos unter `POST /foto?haus=<name>` entgegen
 (`Content-Type: image/jpeg`, optional Kopfzeile `X-Geraet-Schluessel`).
+
+## 4b. Fernseher
+
+- **Samsung-TV-App:** `../tv-app/README.md` (Tizen-Web-App, bauen mit
+  `./package.sh`, signieren und installieren mit Tizen Studio).
+- **Ohne App:** im Fernseher-Browser `https://<VOGEL_DOMAIN>/tv` öffnen.
+- Die Anmeldung am Fernseher läuft über einen Code auf `/tv/anmelden`
+  (Gerätecode-Ablauf); der Client in PicoIDP braucht dafür die oben genannte
+  Grant-Art.
 
 ## 5. Eigene Erkennungs-Schlüssel (BYOK)
 

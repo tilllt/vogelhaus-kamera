@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vogelhaus</title>
+<link rel="stylesheet" href="css/app.css">
+<script src="js/app.js" defer></script>
+</head>
+<body>
+<main class="start">
+  <img class="start-bild" src="icon.png" alt="">
+  <h1>Vogelhaus</h1>
+  <p class="start-text">Adresse deines Vogelhaus-Servers eingeben, dann öffnet sich die Galerie.</p>
+  <form id="start-form" novalidate>
+    <label for="server">Server-Adresse</label>
+    <input id="server" name="server" type="url" inputmode="url" autocomplete="off"
+           placeholder="https://vogelhaus.example.com" spellcheck="false">
+    <button id="start-knopf" type="submit">Galerie öffnen</button>
+  </form>
+  <p id="start-fehler" class="start-fehler" role="alert" hidden></p>
+  <p class="start-hilfe">Tipp mit der Fernbedienung: ◀ ▶ wechselt zwischen Feld und Knopf, OK bestätigt.</p>
+</main>
+</body>
+</html>

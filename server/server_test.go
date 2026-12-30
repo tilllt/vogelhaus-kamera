@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -355,6 +356,12 @@ type oidcTestAnbieter struct {
 	gruppen  []string
 	email    string
 	challenge string
+
+	// Geräte-Flow (RFC 8628)
+	mu           sync.Mutex
+	deviceState  int // 0 = wartet, 1 = bestaetigt, 2 = abgelehnt
+	devicePolls  int
+	deviceStarts int
 }
 
 func oidcAnbieterStarten(t *testing.T) *oidcTestAnbieter {
@@ -379,6 +386,7 @@ func oidcAnbieterStarten(t *testing.T) *oidcTestAnbieter {
 			"jwks_uri":                              issuer + "/jwks",
 			"userinfo_endpoint":                     issuer + "/userinfo",
 			"end_session_endpoint":                  issuer + "/logout",
+			"device_authorization_endpoint":         issuer + "/device_authorization",
 			"response_types_supported":              []string{"code"},
 			"subject_types_supported":               []string{"public"},
 			"id_token_signing_alg_values_supported": []string{"RS256"},
@@ -392,11 +400,67 @@ func oidcAnbieterStarten(t *testing.T) *oidcTestAnbieter {
 			"kty": "RSA", "kid": o.kid, "use": "sig", "alg": "RS256", "n": n, "e": e,
 		}}})
 	})
+	mux.HandleFunc("POST /oidc/device_authorization", func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		benutzer, pass, ok := r.BasicAuth()
+		if !ok || benutzer != o.clientID || pass != o.secret {
+			http.Error(w, `{"error":"invalid_client"}`, http.StatusUnauthorized)
+			return
+		}
+		if !strings.Contains(r.FormValue("scope"), "openid") {
+			http.Error(w, `{"error":"invalid_scope"}`, http.StatusBadRequest)
+			return
+		}
+		o.mu.Lock()
+		o.deviceStarts++
+		o.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"device_code": "dev-code-1", "user_code": "ABCD-EFGH",
+			"verification_uri":          issuer + "/device",
+			"verification_uri_complete": issuer + "/device?user_code=ABCD-EFGH",
+			"expires_in":                600, "interval": 1,
+		})
+	})
 	mux.HandleFunc("POST /oidc/token", func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		benutzer, pass, ok := r.BasicAuth()
 		if !ok || benutzer != o.clientID || pass != o.secret {
 			http.Error(w, "invalid_client", http.StatusUnauthorized)
+			return
+		}
+		if r.FormValue("grant_type") == "urn:ietf:params:oauth:grant-type:device_code" {
+			o.mu.Lock()
+			o.devicePolls++
+			zustand := o.deviceState
+			o.mu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			switch zustand {
+			case 0:
+				w.WriteHeader(http.StatusBadRequest)
+				io.WriteString(w, `{"error":"authorization_pending","error_description":"noch nicht bestaetigt"}`)
+				return
+			case 2:
+				w.WriteHeader(http.StatusBadRequest)
+				io.WriteString(w, `{"error":"access_denied","error_description":"abgelehnt"}`)
+				return
+			}
+			if r.FormValue("device_code") != "dev-code-1" {
+				w.WriteHeader(http.StatusBadRequest)
+				io.WriteString(w, `{"error":"invalid_grant"}`)
+				return
+			}
+			jetzt := time.Now()
+			ansprueche := map[string]any{
+				"iss": issuer, "sub": "nutzer-tv", "aud": o.clientID,
+				"exp": jetzt.Add(time.Hour).Unix(), "iat": jetzt.Unix(),
+				"email": o.email, "name": "TV Forscherin", "groups": o.gruppen,
+			}
+			signer, _ := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: o.key}, (&jose.SignerOptions{}).WithHeader("kid", o.kid))
+			payload, _ := json.Marshal(ansprueche)
+			obj, _ := signer.Sign(payload)
+			idToken, _ := obj.CompactSerialize()
+			json.NewEncoder(w).Encode(map[string]any{"access_token": "tv-at", "token_type": "Bearer", "expires_in": 3600, "id_token": idToken})
 			return
 		}
 		if r.FormValue("code") != "testcode" || r.FormValue("code_verifier") == "" {
@@ -604,3 +668,203 @@ func TestOIDCFalscheGruppe(t *testing.T) {
 
 var _ = oidc.ClientContext
 var _ sync.Mutex
+
+
+func TestTVSeiteDev(t *testing.T) {
+	app, srv := testApp(t, nil)
+	resp := postFoto(t, srv.URL, "", "gartenhaus")
+	resp.Body.Close()
+	antwort, err := http.Get(srv.URL + "/tv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html, _ := io.ReadAll(antwort.Body)
+	antwort.Body.Close()
+	if antwort.StatusCode != 200 {
+		t.Fatalf("/tv: HTTP %d", antwort.StatusCode)
+	}
+	for _, marker := range []string{"tv-gitter", "/static/tv.js", "/static/tv.css", "gartenhaus", "Vorschl"} {
+		if !strings.Contains(string(html), marker) {
+			t.Errorf("/tv enthaelt %q nicht", marker)
+		}
+	}
+	// /tv/anmelden leitet im Entwicklungsmodus zur Galerie
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	antwort, _ = client.Get(srv.URL + "/tv/anmelden")
+	antwort.Body.Close()
+	if antwort.StatusCode != 302 || antwort.Header.Get("Location") != "/tv" {
+		t.Errorf("/tv/anmelden im Dev-Modus: %d %s", antwort.StatusCode, antwort.Header.Get("Location"))
+	}
+	_ = app
+}
+
+func TestTVGeraeteAnmeldung(t *testing.T) {
+	o := oidcAnbieterStarten(t)
+	app, srv := testApp(t, func(k *Konfig) {
+		k.AuthDev = false
+		k.OIDCIssuer = o.srv.URL + "/oidc"
+		k.OIDCClientID = o.clientID
+		k.OIDCClientSecret = o.secret
+		k.BasisURL = "http://example.test"
+	})
+	_ = app
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+	// 1. Fernseher ohne Sitzung landet auf der Code-Seite
+	resp, err := client.Get(srv.URL + "/tv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 302 || resp.Header.Get("Location") != "/tv/anmelden" {
+		t.Fatalf("/tv ohne Sitzung: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	}
+
+	// 2. Seite mit Knopf
+	resp, _ = client.Get(srv.URL + "/tv/anmelden")
+	html, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(string(html), "Code anzeigen") {
+		t.Fatalf("/tv/anmelden: %d", resp.StatusCode)
+	}
+
+	// 3. Code holen
+	resp, err = client.PostForm(srv.URL+"/tv/anmelden/start", url.Values{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	html, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(string(html), "ABCD-EFGH") {
+		t.Fatalf("/tv/anmelden/start: HTTP %d, Code sichtbar: %v, Seite: %s", resp.StatusCode, strings.Contains(string(html), "ABCD-EFGH"), html)
+	}
+	var geraeteCookie *http.Cookie
+	for _, c := range resp.Cookies() {
+		if c.Name == "vh_geraet" {
+			geraeteCookie = c
+		}
+	}
+	if geraeteCookie == nil {
+		t.Fatal("Cookie vh_geraet fehlt")
+	}
+	m := regexp.MustCompile(`status\?k=([A-Za-z0-9_\-]+)`).FindStringSubmatch(string(html))
+	if m == nil {
+		t.Fatalf("Status-Adresse fehlt in der Seite")
+	}
+	statusURL := srv.URL + "/tv/anmelden/status?k=" + m[1]
+
+	frage := func() map[string]any {
+		req, _ := http.NewRequest(http.MethodGet, statusURL, nil)
+		req.AddCookie(geraeteCookie)
+		r, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("Status: %v", err)
+		}
+		defer r.Body.Close()
+		var d map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&d)
+		return d
+	}
+
+	// 4. Erste Abfrage: wartet, fragt den Anbieter genau einmal
+	d := frage()
+	if d["status"] != "wartet" {
+		t.Fatalf("erwartet wartet, war %v", d)
+	}
+	o.mu.Lock()
+	polls1 := o.devicePolls
+	o.mu.Unlock()
+	if polls1 != 1 {
+		t.Fatalf("erwartet 1 Anbieterabfrage, war %d", polls1)
+	}
+	// 5. Sofortige zweite Abfrage: Intervall einhalten, keine neue Anbieterabfrage
+	d = frage()
+	if d["status"] != "wartet" {
+		t.Fatalf("zweite Abfrage: %v", d)
+	}
+	o.mu.Lock()
+	polls2 := o.devicePolls
+	o.mu.Unlock()
+	if polls2 != 1 {
+		t.Fatalf("Intervall nicht eingehalten: %d Anbieterabfragen", polls2)
+	}
+
+	// 6. Auf dem Handy bestaetigt
+	o.mu.Lock()
+	o.deviceState = 1
+	o.mu.Unlock()
+	time.Sleep(1100 * time.Millisecond)
+
+	req, _ := http.NewRequest(http.MethodGet, statusURL, nil)
+	req.AddCookie(geraeteCookie)
+	resp, err = client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var antwort struct {
+		Status string `json:"status"`
+		Weiter string `json:"weiter"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&antwort)
+	resp.Body.Close()
+	if antwort.Status != "ok" || antwort.Weiter != "/tv" {
+		t.Fatalf("nach Bestaetigung: %+v", antwort)
+	}
+	var sitzung *http.Cookie
+	for _, c := range resp.Cookies() {
+		if c.Name == cookieSitzung {
+			sitzung = c
+		}
+	}
+	if sitzung == nil || sitzung.Value == "" {
+		t.Fatal("Sitzungs-Cookie fehlt nach Geraeteanmeldung")
+	}
+
+	// 7. Mit Sitzung ist die TV-Galerie offen
+	req, _ = http.NewRequest(http.MethodGet, srv.URL+"/tv", nil)
+	req.AddCookie(sitzung)
+	resp, err = client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	html, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(string(html), "tv-gitter") {
+		t.Fatalf("/tv mit Sitzung: HTTP %d", resp.StatusCode)
+	}
+}
+
+func TestTVGeraeteAnmeldungAbgelehnt(t *testing.T) {
+	o := oidcAnbieterStarten(t)
+	o.deviceState = 2
+	_, srv := testApp(t, func(k *Konfig) {
+		k.AuthDev = false
+		k.OIDCIssuer = o.srv.URL + "/oidc"
+		k.OIDCClientID = o.clientID
+		k.OIDCClientSecret = o.secret
+	})
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, _ := client.PostForm(srv.URL+"/tv/anmelden/start", url.Values{})
+	html, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	var cookie *http.Cookie
+	for _, c := range resp.Cookies() {
+		if c.Name == "vh_geraet" {
+			cookie = c
+		}
+	}
+	m := regexp.MustCompile(`status\?k=([A-Za-z0-9_\-]+)`).FindStringSubmatch(string(html))
+	if cookie == nil || m == nil {
+		t.Fatalf("Start fehlgeschlagen: HTTP %d", resp.StatusCode)
+	}
+	time.Sleep(1100 * time.Millisecond)
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/tv/anmelden/status?k="+m[1], nil)
+	req.AddCookie(cookie)
+	resp, _ = client.Do(req)
+	var d map[string]any
+	_ = json.NewDecoder(resp.Body).Decode(&d)
+	resp.Body.Close()
+	if d["status"] != "abgelehnt" {
+		t.Fatalf("erwartet abgelehnt, war %v", d)
+	}
+}

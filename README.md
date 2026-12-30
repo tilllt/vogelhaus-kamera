@@ -16,7 +16,8 @@ versteht (mit einem Erwachsenen für Strom und Werkzeug):
 | `ANLEITUNG.md` | Schritt-für-Schritt-Anleitung in einfacher Sprache, mit Wörterbuch, Schaltplan, Fehlersuche und Tierschutz-Hinweisen |
 | `software/esp32cam-vogelhaus/` | Sketch für die Arduino IDE (ESP32-CAM „AI Thinker“ + Bewegungsmelder HC-SR501 an GPIO 13) |
 | `software/empfaenger/` | Kleiner Python-Empfänger für den Einstieg (nur Standardbibliothek, eine Galerie-Seite) |
-| `server/` | **Vollständiger Server in Go**: Galerie, Suche, Vogel-Erkennung per BYOK, OIDC-Anmeldung, Dockerfile |
+| `server/` | **Vollständiger Server in Go**: Galerie, Suche, Vogel-Erkennung per BYOK, OIDC-Anmeldung, TV-Ansicht (`/tv`), Dockerfile |
+| `tv-app/` | **App für Samsung Smart TV** (Tizen-Web-App): fragt die Server-Adresse ab und öffnet die TV-Ansicht; Anleitung zum Bauen/Signieren |
 | `deploy/` | **Betriebsstapel** (Docker Compose) mit PicoIDP (OpenID Connect), Vogelhaus-Server und Caddy für HTTPS |
 | `docs/VOGELERKENNUNG.md` | Geprüfte Dienste zur Vogelbestimmung und wie BYOK funktioniert |
 
@@ -61,6 +62,10 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
 - Der Go-Server hat Tests (`go test ./...`): Upload, Suche, verschlüsselte
   BYOK-Ablage, Erkennung gegen nachgebaute Anbieter, vollständiger
   OIDC-Anmeldeweg mit State/Nonce/PKCE, Gruppenbeschränkung, CSRF, Abmeldung.
+- TV-Ansicht `/tv` im Browser bei 1920 × 1080 geprüft: 6 Kacheln, Fokus mit
+  Pfeiltasten, OK öffnet die Großansicht, ◀ ▶ blättert, Zurück schließt;
+  TV-App-Startseite (Adressprüfung, Speichern, Weiterleitung auf `/tv`) im
+  Browser durchgespielt; `tv-app/*.wgt` baut sauber (unsigniert).
 - Docker-Abbild des Servers wurde auf dem Containerhost gebaut (distroless,
   16,7 MB) und als Container geprüft: `/healthz`, Upload per curl, Galerie,
   JSON-Schnittstelle und Selbstprüfung (`--healthcheck`) liefen durch.

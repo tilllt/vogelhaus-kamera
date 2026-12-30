@@ -1,0 +1,25 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: #0c1014; color: #eef4f8;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: flex; align-items: center; justify-content: center;
+}
+.start { width: min(1100px, 88vw); text-align: center; display: flex; flex-direction: column; align-items: center; }
+.start-bild { width: 132px; height: 132px; border-radius: 24px; margin-bottom: 18px; }
+h1 { font-size: 3rem; margin: 0 0 10px; }
+.start-text { font-size: 1.5rem; color: #b9c9d6; margin: 0 0 30px; }
+form { display: flex; flex-direction: column; gap: 14px; width: 100%; align-items: center; }
+label { font-size: 1.15rem; color: #9fb2c1; text-align: left; width: min(760px, 100%); }
+input {
+  font: inherit; font-size: 1.6rem; color: #eef4f8; background: #101820;
+  border: 3px solid #2a3844; border-radius: 12px; padding: 14px 18px; width: min(760px, 100%);
+}
+input:focus, button:focus { outline: 4px solid #ffd166; outline-offset: 3px; }
+button {
+  font: inherit; font-size: 1.6rem; font-weight: 700; color: #fff; background: #1f6feb;
+  border: none; border-radius: 12px; padding: 16px 36px; cursor: pointer;
+}
+button:hover { background: #2f7ff5; }
+.start-fehler { color: #ffc9c9; background: #3a1d1d; border: 2px solid #7a3030; border-radius: 10px; padding: 10px 16px; font-size: 1.25rem; }
+.start-hilfe { margin-top: 30px; color: #7f94a5; font-size: 1.1rem; }
