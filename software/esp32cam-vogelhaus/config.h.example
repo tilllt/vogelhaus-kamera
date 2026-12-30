@@ -1,0 +1,36 @@
+// =====================================================================
+//  Einstellungen fuer deine Vogelhaus-Kamera
+//  Diese Datei heisst config.h.example.
+//  Kopiere sie und nenne die Kopie "config.h".
+//  Dann trage unten deine eigenen Werte ein.
+// =====================================================================
+
+// 1) Wie heisst dein WLAN und wie lautet das Passwort?
+//    Frag einen Erwachsenen, wenn du das nicht weisst.
+//    Wichtig: Dein WLAN muss 2,4 GHz haben (nicht nur 5 GHz).
+#define WLAN_NAME "DEIN_WLAN_NAME"
+#define WLAN_PASSWORT "DEIN_WLAN_PASSWORT"
+
+// 2) Wo laeuft der Empfaenger (die Datei empfaenger.py auf dem Computer)?
+//    Die Zahl nach dem letzten Doppelpunkt ist der Port.
+//    Beispiel: "http://192.168.1.23:8000"
+#define EMPFAENGER_Adresse "http://192.168.1.23:8000"
+
+// 3) Wie soll dein Vogelhaus in den Dateinamen heissen?
+//    Nur Buchstaben, Zahlen und Bindestriche. Keine Umlaute.
+#define VOGELHAUS_NAME "gartenhaus"
+
+// 4) Wie scharf soll das Foto sein?
+//    10 = sehr scharf und grosse Datei, 20 = etwas grober, kleinere Datei.
+#define FOTO_QUALITAET 12
+
+// 5) Soll die Kamera zusaetzlich nach der Uhrzeit ein Foto machen?
+//    0 = nein, nur wenn der Bewegungsmelder etwas merkt.
+//    60 = zusaetzlich jede Stunde ein Foto.
+//    Achtung: Jedes Foto verbraucht Strom. 0 ist am sparsamsten.
+#define KONTROLLFOTO_ALLE_MINUTEN 0
+
+// 6) Soll die Blitz-Lampe an der Kamera leuchten?
+//    0 = aus (empfohlen: grelles Licht erschreckt Voegel).
+//    1 = an.
+#define BLITZ_ERLAUBT 0

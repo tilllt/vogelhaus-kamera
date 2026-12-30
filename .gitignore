@@ -1,0 +1,9 @@
+# Eigene Einstellungen mit WLAN-Passwort niemals hochladen
+software/esp32cam-vogelhaus/config.h
+
+# Fotos und andere Laufzeitdaten
+software/empfaenger/fotos/
+fotos/
+__pycache__/
+*.pyc
+.DS_Store

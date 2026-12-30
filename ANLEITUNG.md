@@ -1,0 +1,348 @@
+# Vogelhaus-Kamera – die Anleitung für junge Forscherinnen und Forscher
+
+Diese Anleitung ist für dich, wenn du etwa 10 Jahre alt bist (oder einfach
+Lust hast, etwas Neues zu lernen). Hier steht alles, was du brauchst, um dein
+Vogelhaus mit einer kleinen Kamera auszustatten, die von allein Fotos macht,
+wenn ein Vogel zu Besuch kommt.
+
+Wenn du irgendwo ein Wort nicht verstehst, schau im **Wörterbuch** weiter unten
+nach. Dort ist jedes schwierige Wort in einem Satz erklärt.
+
+---
+
+## 1. Die Idee in drei Sätzen
+
+Du hast ein Vogelhaus. In das Vogelhaus baust du eine winzige Kamera ein.
+Immer wenn ein Vogel ans Futter kommt, macht die Kamera ein Foto und schickt
+es über dein WLAN an den Computer. Auf dem Computer kannst du die Fotos dann
+in einer Bildergalerie anschauen.
+
+Du musst also nie auf „Knips“ drücken. Die Kamera macht das ganz allein.
+
+---
+
+## 2. Wörterbuch – die schwierigen Wörter
+
+| Wort | Was es bedeutet |
+|------|-----------------|
+| **ESP32-CAM** | Ein sehr kleiner Computer mit einer Kamera dran. Er ist so groß wie eine Streichholzschachtel und kann Fotos machen und per WLAN verschicken. |
+| **Mikrocontroller** | So nennt man einen winzigen Computer, der nur eine bestimmte Aufgabe hat, zum Beispiel „Foto machen, wenn sich etwas bewegt“. |
+| **Platine** | Eine dünne grüne Tafel, auf der die kleinen elektronischen Teile festgelötet sind. Der ESP32-CAM ist so eine Platine. |
+| **Kameraauge (Objektiv)** | Die kleine runde Linse, durch die der ESP32-CAM schaut – so wie dein Auge. |
+| **Bewegungsmelder (PIR)** | Ein kleines Bauteil, das spürt, wenn sich etwas Warmes bewegt. Das klappt, weil dein Körper und der eines Vogels Wärme ausstrahlen. |
+| **GPIO** | Ein „Anschlussbeinchen“ am ESP32-CAM. Über solche Beinchen kann er mit anderen Teilen reden, zum Beispiel mit dem Bewegungsmelder. |
+| **Kabel / Draht** | Damit verbindest du die Teile. Strom fließt durch das Kabel wie Wasser durch einen Schlauch. |
+| **Strom / 5 Volt** | Die Energie, die der ESP32-CAM braucht. 5 Volt ist die Spannung, die ein normales USB-Ladegerät liefert. |
+| **WLAN** | Das Funknetz zu Hause, über das dein Handy und der Computer ins Internet kommen. Der ESP32-CAM benutzt dasselbe Netz. |
+| **Server / Empfänger** | Ein Programm auf dem Computer, das auf Fotos wartet und sie speichert. Wir nennen es „Empfänger“. |
+| **IP-Adresse** | Die „Hausnummer“ des Computers im WLAN, zum Beispiel `192.168.1.23`. Damit findet die Kamera den Empfänger. |
+| **Port** | Eine bestimmte „Tür“ am Computer, durch die die Fotos ankommen. In unserem Fall ist das die Tür Nummer 8000. |
+| **Programm / Sketch** | Eine Liste von Befehlen, die der ESP32-CAM ausführt. Bei Arduino heißt so ein Programm „Sketch“. |
+| **Arduino IDE** | Ein kostenloses Programm auf dem Computer, mit dem du den Sketch schreiben und auf den ESP32-CAM hochladen kannst. |
+| **Hochladen (Upload)** | Den fertigen Sketch vom Computer auf den ESP32-CAM übertragen. |
+| **Bibliothek** | Eine Sammlung von fertigen Programmbefehlen, die man dazuladen kann. Für den ESP32-CAM ist die Kamera-Bibliothek schon beim ESP32-Paket dabei. |
+| **Tiefschlaf (Deep Sleep)** | Ein Schlafzustand, in dem der ESP32-CAM fast keinen Strom braucht. Er wacht nur auf, wenn der Bewegungsmelder „Besuch!“ meldet. |
+| **USB-TTL-Adapter** | Ein kleines Zwischenstück, mit dem du den ESP32-CAM an den Computer anschließen kannst. Der ESP32-CAM hat nämlich selbst keinen USB-Anschluss. |
+| **JPEG** | Das Dateiformat, in dem die Fotos gespeichert werden. Daran erkennt man Fotos an der Endung `.jpg`. |
+
+---
+
+## 3. Was du brauchst
+
+Frag vorher einen Erwachsenen, ob du mitmachen darfst – besonders beim Strom
+und beim Werkzeug.
+
+- [ ] ein **ESP32-CAM** (die kleine Platine mit Kamera, meist „AI Thinker“ genannt)
+- [ ] einen **Bewegungsmelder HC-SR501** (das ist der PIR-Sensor)
+- [ ] **5 Kabel** zum Verbinden (am besten „Jumper-Kabel“ mit Steckern)
+- [ ] ein **USB-TTL-Adapter** (3,3 V / 5 V) **oder** ein „ESP32-CAM-MB“-Adapterboard,
+      an das du den ESP32-CAM direkt anstecken kannst
+- [ ] ein **USB-Kabel**, das zum Adapter passt
+- [ ] ein **USB-Netzteil** oder eine **Powerbank** für den Betrieb im Vogelhaus
+- [ ] **Klebeband** oder Schrumpfschlauch, um die Kabel zu schützen
+- [ ] ein **kleines wasserdichtes Gehäuse** oder eine Plastikdose für die Platine
+- [ ] einen **Computer** (Windows, Mac oder Linux) mit WLAN
+- [ ] einen **Erwachsenen** für: Kabel an der Stromversorgung, Bohren am
+      Vogelhaus, Löten (falls nötig)
+
+**Tipp:** Auf dem Foto von deiner Packung steht „ESP32-CAM NodeMCU 5V WiFi“.
+Das ist genau die richtige Platine. Die Anleitung hier passt dazu.
+
+---
+
+## 4. Der Schaltplan – wie du alles verbindest
+
+Der Bewegungsmelder hat drei Beinchen. Auf dem Sensor stehen kleine Namen
+daneben: meist `VCC`, `GND` und `OUT` (manchmal heißen sie auch `+`, `-` und `OUT`).
+
+Verbinde sie so:
+
+| Bewegungsmelder | ESP32-CAM | Wofür? |
+|-----------------|-----------|--------|
+| VCC (oder +)    | 5V        | Strom hin zum Sensor |
+| GND (oder −)    | GND       | Strom zurück |
+| OUT             | GPIO 13   | „Bewegung!“-Signal |
+
+So sieht es als Bild aus:
+
+```
+   Bewegungsmelder HC-SR501                ESP32-CAM
+   ┌───────────────────────┐             ┌───────────────┐
+   │  VCC  ───────────────────────────────┤ 5V            │
+   │  GND  ───────────────────────────────┤ GND           │
+   │  OUT  ───────────────────────────────┤ GPIO 13       │
+   └───────────────────────┘             │               │
+                                         │  (Kamera)     │
+                                         │  (WLAN)       │
+                                         └───────────────┘
+```
+
+Wichtig:
+
+- **Niemals** VCC und GND vertauschen. Das kann die Platine kaputt machen.
+- Der Bewegungsmelder braucht 5 Volt. Der ESP32-CAM auch.
+- Achte darauf, dass kein Kabel locker ist. Wackelkontakte sind der häufigste
+  Grund, warum etwas nicht funktioniert.
+- Wenn du eine **Powerbank** benutzt: Manche Powerbanks schalten sich ab, wenn
+  zu wenig Strom fließt. Der ESP32-CAM schläft die meiste Zeit und braucht dann
+  fast nichts. Frag einen Erwachsenen, ob eure Powerbank das aushält, oder
+  nimm ein USB-Netzteil mit Kabel.
+
+---
+
+## 5. Schritt 1: Den Empfänger auf dem Computer starten
+
+Der Empfänger ist ein kleines Programm, das auf dem Computer läuft und auf
+Fotos von der Kamera wartet.
+
+1. Öffne den Ordner `software/empfaenger` aus diesem Projekt.
+2. Installiere **Python 3** (falls noch nicht da): Frag einen Erwachsenen oder
+   hole es von <https://www.python.org/downloads/>. Bei Windows setzt du beim
+   Installieren das Häkchen bei „Add Python to PATH“.
+3. Öffne ein Terminal (so heißt das schwarze Fenster, in dem man Befehle tippt):
+   - Windows: Drücke die Windows-Taste, tippe `cmd` und drücke Enter.
+   - Mac: Öffne „Terminal“.
+   - Linux: Öffne „Terminal“.
+4. Tippe in das Fenster:
+
+   ```
+   cd pfad/zum/ordner/software/empfaenger
+   python3 empfaenger.py
+   ```
+
+   (Auf Windows heißt der Befehl oft einfach `python empfaenger.py`.)
+5. Jetzt steht dort ungefähr:
+   `Galerie im Browser: http://localhost:8000/`
+6. Öffne diesen Link im Browser. Du siehst eine leere Galerie. Das ist richtig
+   so! Sobald die Kamera ein Foto schickt, erscheint es hier.
+
+**Woher weiß die Kamera, wie sie den Empfänger findet?**
+Auf dem Computer musst du die **IP-Adresse** herausfinden. Öffne in einem
+zweiten Terminalfenster:
+
+- Windows: `ipconfig` und schau bei „IPv4-Adresse“ (z. B. `192.168.1.23`).
+- Mac/Linux: `ifconfig` oder `ip addr` – such nach einer Zahl wie `192.168…`.
+
+Diese Zahl schreibst du dir auf. Später brauchst du sie für die `config.h`.
+
+---
+
+## 6. Schritt 2: Den Sketch auf den ESP32-CAM bringen
+
+Das ist der spannendste Teil: Du lädst das Programm auf den kleinen Computer.
+
+### 6.1 Arduino IDE installieren
+
+Lade die kostenlose **Arduino IDE** herunter und installiere sie:
+<https://www.arduino.cc/en/software>
+
+### 6.2 Das ESP32-Paket dazuholen
+
+1. Öffne die Arduino IDE.
+2. Gehe zu **Datei → Einstellungen**.
+3. Trage bei „Zusätzliche Boardverwalter-URLs“ ein:
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+4. Gehe zu **Werkzeuge → Board → Boardverwalter**.
+5. Suche nach `esp32`, wähle das Paket **esp32 by Espressif Systems** und
+   klicke auf **Installieren**. Das Dauert ein paar Minuten.
+
+### 6.3 Datei vorbereiten
+
+1. Öffne in der Arduino IDE die Datei `software/esp32cam-vogelhaus/esp32cam-vogelhaus.ino`.
+   Merke dir den Ordner, in dem sie liegt.
+2. Kopiere die Datei `config.h.example` im selben Ordner und nenne die Kopie
+   **`config.h`** (nicht `.example` am Ende).
+3. Öffne die `config.h` in der Arduino IDE und trage deine Werte ein:
+
+```c
+#define WLAN_NAME "DEIN_WLAN_NAME"
+#define WLAN_PASSWORT "DEIN_WLAN_PASSWORT"
+#define EMPFAENGER_Adresse "http://192.168.1.23:8000"
+#define VOGELHAUS_NAME "gartenhaus"
+```
+
+   - `WLAN_NAME` = der Name deines WLANs, den du am Handy siehst.
+   - `WLAN_PASSWORT` = das Passwort deines WLANs (frag einen Erwachsenen).
+   - `EMPFAENGER_Adresse` = `http://` + die IP-Adresse deines Computers + `:8000`.
+   - `VOGELHAUS_NAME` = ein Name für dein Vogelhaus.
+
+   **Wichtig:** Dein WLAN muss **2,4 GHz** haben. Das ist die ältere Funkart –
+   der ESP32-CAM kann kein 5-GHz-WLAN. Frag einen Erwachsenen, wenn du das
+   nicht weißt.
+
+### 6.4 Den ESP32-CAM an den Computer anschließen
+
+Der ESP32-CAM hat keinen USB-Anschluss. Deshalb brauchst du einen Adapter
+(USB-TTL-Adapter oder ESP32-CAM-MB). Verbinde so:
+
+| ESP32-CAM | USB-TTL-Adapter | ESP32-CAM-MB |
+|-----------|-----------------|--------------|
+| 5V        | 5V              | einfach einstecken |
+| GND       | GND             | |
+| U0R (RX)  | TX              | |
+| U0T (TX)  | RX              | |
+| GPIO 0    | GND (zum Programmieren) | |
+
+Die Kreuzung bei RX und TX ist kein Fehler: „Senden“ kommt auf „Empfangen“.
+
+**So lädst du hoch:**
+
+1. Verbinde **GPIO 0** mit **GND** (nur beim Hochladen). Beim ESP32-CAM-MB
+   gibt es dafür einen kleinen Schalter.
+2. Drücke einmal kurz den Reset-Knopf auf dem Board (oder steck den Strom ab
+   und wieder an).
+3. In der Arduino IDE: **Werkzeuge → Board → esp32 → AI Thinker ESP32-CAM**.
+4. Wähle den richtigen **Anschluss (Port)**, unter dem dein Adapter erscheint
+   (z. B. `/dev/ttyUSB0` oder `COM4`).
+5. Klicke auf **Hochladen** (den Pfeil nach rechts oben).
+6. Warte, bis „Hochladen abgeschlossen“ erscheint.
+7. Trenne die GPIO-0-Verbindung zu GND wieder (beim ESP32-CAM-MB-Schalter
+   umlegen) und drücke Reset.
+
+Jetzt sollte der ESP32-CAM **sofort ein Testfoto** machen und an deinen
+Empfänger schicken. Schau in die Galerie!
+
+---
+
+## 7. Schritt 3: Testen
+
+1. Der Empfänger läuft noch.
+
+2. Der ESP32-CAM blinkt/summt? Schau in der Arduino IDE unter
+   **Werkzeuge → Serieller Monitor** (die Lupe oben rechts). Dort stehen
+   Meldungen wie:
+
+   ```
+   WLAN ist da. Unsere Adresse: 192.168.1.45
+   Foto ist 35420 Bytes gross. Schicke es an den Empfaenger ...
+   Versuch 1: Antwort vom Empfaenger: 201
+   Foto wurde geschickt!
+   ```
+
+3. Öffne die Galerie im Browser. Das Testfoto ist da? Super, es klappt!
+
+4. Wackle mit der Hand vor dem Bewegungsmelder. Nach ein paar Sekunden
+   sollte ein neues Foto in der Galerie auftauchen.
+
+**Kein Foto?** Schau in Abschnitt 9 „Wenn etwas nicht klappt“.
+
+---
+
+## 8. Schritt 4: Einbau ins Vogelhaus
+
+Jetzt wird es spannend: Die Kamera kommt ins Vogelhaus.
+
+Bevor du anfängst:
+
+> **Tierschutz-Regel:** Vögel sind stark geschützt. Störe sie nicht beim
+> Brüten. Bau die Kamera nur ein, wenn gerade keine Vögel im Haus wohnen, und
+> frag einen Erwachsenen. Öffne im Frühling und Sommer kein Nest, um zu
+> gucken. Beleuchte das Haus nachts nicht mit der Blitzlampe. Halte Abstand
+> und bleib ruhig. Das steht übrigens auch im Gesetz (Bundesnaturschutzgesetz)
+> – Nester und Eier darf man nicht kaputt machen oder mitnehmen.
+
+So baust du es ein:
+
+1. **Loch für die Kamera:** Das Objektiv (die Linse) des ESP32-CAM soll durch
+   eine kleine Öffnung in der Wand oder im Dach nach draußen schauen. Frag
+   einen Erwachsenen beim Bohren/Schneiden.
+2. **Bewegungsmelder nach außen:** Der PIR-Sensor muss die Eingangsöffnung
+   sehen. Er kann mit einem Kabel durch eine kleine Öffnung mit dem ESP32-CAM
+   verbunden werden.
+3. **Wasserschutz:** Elektronik mag kein Wasser. Pack den ESP32-CAM in eine
+   kleine Dose oder in eine Tüte mit einem Loch für das Objektiv. Kleb alles
+   mit Klebeband ab.
+4. **Die Kabel festkleben:** Am besten mit Klebeband oder Schrumpfschlauch,
+   damit sie nicht wackeln.
+5. **Strom:** USB-Netzteil (durch ein Fenster) oder Powerbank (in einer
+   geschützten Dose). Kein offenes Kabel, das Regen oder Kinderhände
+   erreichen können – Strom ist kein Spielzeug!
+6. **Nicht in die Sonne schauen lassen:** Das Kameraauge mag es nicht, wenn
+   es direkt in die Sonne schaut. Es kann dadurch kaputtgehen.
+7. **Testfoto** machen, bevor du alles zumachst.
+
+---
+
+## 9. Wenn etwas nicht klappt
+
+| Was du siehst | Was du tun kannst |
+|---------------|-------------------|
+| Arduino IDE sagt „Failed to connect“ oder „esptool“ | Drücktest du vor dem Hochladen den Reset-Knopf? Ist GPIO 0 mit GND verbunden? Ist der richtige Port gewählt? |
+| Im seriellen Monitor steht „WLAN hat nicht geklappt“ | Prüfe WLAN-Name und Passwort in der `config.h` (Groß-/Kleinschreibung!). Geht dein WLAN wirklich auf 2,4 GHz? Steht der Router nicht zu weit weg? |
+| „Foto konnte nicht geschickt werden“ | Läuft `empfaenger.py`? Stimmt die IP-Adresse im `EMPFAENGER_Adresse`? Sind Computer und ESP32-CAM im selben WLAN? |
+| „Kamera startet nicht (Fehler …)“ | Ist das Flachbandkabel der Kamera richtig eingesteckt? Ist die Platine richtig versorgt (5 V)? |
+| Kein Foto bei Bewegung | Zeigt der Bewegungsmelder in die richtige Richtung? Stell den Drehknopf für die Empfindlichkeit auf mittig. Manche Sensoren brauchen 30 Sekunden „Aufwärmzeit“ nach dem Einschalten. |
+| Bilder sind zu dunkel oder zu hell | Das Bild ist ein Kamerabild – Licht braucht es. Bau die Kamera nicht in eine dunkle Ecke. Probier es mit mehr Tageslicht. |
+| Alles klappt, aber es kommen keine E-Mails | Es gibt keine E-Mails. Die Fotos landen nur in der Galerie auf dem Computer. |
+
+---
+
+## 10. Wie das alles funktioniert (für Neugierige)
+
+```
+Bewegung ──▶ PIR-Sensor meldet „Besuch!“ (auf GPIO 13)
+          ──▶ ESP32-CAM wacht aus dem Tiefschlaf auf
+          ──▶ Kamera macht ein JPEG-Foto
+          ──▶ WLAN: Foto per HTTP an den Empfänger schicken
+          ──▶ Empfänger speichert es im Ordner „fotos“
+          ──▶ Galerie zeigt es im Browser an
+          ──▶ ESP32-CAM schläft wieder und spart Strom
+```
+
+- **HTTP** ist die Sprache, in der Computer im Internet reden. Der ESP32-CAM
+  benutzt sie, um das Foto an den Empfänger zu schicken.
+- Der Empfänger ist ein kleines Programm, das auf **Port 8000** lauscht.
+- Jedes Foto bekommt einen Dateinamen mit Datum und Uhrzeit, damit du später
+  siehst, wann welcher Vogel da war.
+
+---
+
+## 11. Ideen zum Weiterforschen
+
+- **Vogelarten bestimmen:** Vergleiche die Fotos mit einem Vogelbestimmungsbuch
+  oder frag eine Erwachsene, die sich auskennt. Schreib eine Liste: Welcher
+  Vogel wann?
+- **Zählung:** Wie viele Fotos kommen an einem Tag? Mach eine Tabelle für eine
+  Woche. (Das nennt man „Statistik“.)
+- **Uhrzeiten:** Wann kommen die Vögel am liebsten? Morgens? Mittags?
+- **Wetter:** Kommen bei Regen weniger Vögel?
+- **Bessere Fotos:** Probier andere Werte in der `config.h` aus, zum Beispiel
+  `FOTO_QUALITAET` von 12 auf 20.
+- **Eigene Ideen:** Was würdest du an der Kamera noch ändern?
+
+---
+
+## 12. Wo ist was im Projekt?
+
+```
+README.md                      Startseite mit Überblick
+ANLEITUNG.md                   Diese Anleitung
+software/
+  esp32cam-vogelhaus/          Der Sketch für den ESP32-CAM
+    esp32cam-vogelhaus.ino     Das Programm
+    config.h.example           Vorlage für deine Einstellungen
+  empfaenger/
+    empfaenger.py              Das Empfänger-Programm für den Computer
+```
+
+Fertig? Dann viel Spaß beim Vogelbeobachten! 🐦
