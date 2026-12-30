@@ -35,6 +35,15 @@
 //    Achtung: Jedes Foto verbraucht Strom. 0 ist am sparsamsten.
 #define KONTROLLFOTO_ALLE_MINUTEN 0
 
+// 5b) Habt ihr (schon) einen Bewegungsmelder angeschlossen?
+//     1 = ja, der HC-SR501 ist an GPIO 13 angeschlossen.
+//     0 = nein, noch kein Sensor da. Dann macht die Kamera einfach nach der
+//         Uhr Fotos: alle KONTROLLFOTO_ALLE_MINUTEN Minuten (oben z. B. auf
+//         1 oder 5 stellen). Steht dort 0, nimmt das Programm 5 Minuten.
+//     Spaeter, wenn der Sensor da ist: auf 1 stellen und wie in der
+//     Anleitung beschrieben anschliessen. Sonst aendert sich nichts.
+#define PIR_VORHANDEN 1
+
 // 6) Soll die Blitz-Lampe an der Kamera leuchten?
 //    0 = aus (empfohlen: grelles Licht erschreckt Voegel).
 //    1 = an.

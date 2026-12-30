@@ -24,6 +24,27 @@
 #include <esp_camera.h>
 #include "config.h"
 
+// Ohne Bewegungsmelder starten? In config.h PIR_VORHANDEN auf 0 setzen.
+// Fehlt die Angabe, ist der Bewegungsmelder da (so war es zuerst gedacht).
+#ifndef PIR_VORHANDEN
+#define PIR_VORHANDEN 1
+#endif
+
+// Wie viele Minuten schlaeft die Kamera bis zum naechsten Foto?
+// Mit Bewegungsmelder: nur der eingeplante Kontrollabstand (darf 0 sein).
+// Ohne Bewegungsmelder: der Zeitausloeser, mindestens 5 Minuten.
+static int schlafMinuten() {
+#if PIR_VORHANDEN
+  return KONTROLLFOTO_ALLE_MINUTEN;
+#else
+#if (KONTROLLFOTO_ALLE_MINUTEN > 0)
+  return KONTROLLFOTO_ALLE_MINUTEN;
+#else
+  return 5;
+#endif
+#endif
+}
+
 // --- Anschluss-Pins der Kamera auf dem AI-Thinker-Board (nicht aendern) ---
 #define CAM_PIN_PWDN   32
 #define CAM_PIN_RESET  -1
@@ -164,19 +185,25 @@ bool fotoSenden() {
 }
 
 void schlafenLegen(bool mitZeitwecker) {
+#if PIR_VORHANDEN
   // Warten, bis der Bewegungsmelder wieder "ruhig" ist, sonst wacht der
   // ESP32 sofort wieder auf.
   unsigned long start = millis();
   while (digitalRead(PIR_PIN) == HIGH && millis() - start < 15000) {
     delay(100);
   }
+#else
+  (void)mitZeitwecker;
+#endif
 
-  // Optional: nach der Uhrzeit spaeter noch ein Foto.
-  if (mitZeitwecker && KONTROLLFOTO_ALLE_MINUTEN > 0) {
-    esp_sleep_enable_timer_wakeup((uint64_t)KONTROLLFOTO_ALLE_MINUTEN * 60ULL * 1000000ULL);
+  // Optional: nach der Uhrzeit spaeter noch ein Foto (ohne PIR: immer).
+  int minuten = schlafMinuten();
+  if (mitZeitwecker && minuten > 0) {
+    esp_sleep_enable_timer_wakeup((uint64_t)minuten * 60ULL * 1000000ULL);
+    Serial.printf("Gute Nacht. Naechstes Foto in %d Minuten.\n", minuten);
+  } else {
+    Serial.println("Gute Nacht. Ich schlafe jetzt und warte auf Bewegung.");
   }
-
-  Serial.println("Gute Nacht. Ich schlafe jetzt und warte auf Bewegung.");
   Serial.flush();
   delay(100);
   esp_deep_sleep_start();
@@ -194,9 +221,16 @@ void setup() {
   bool istTeststart = (grund != ESP_SLEEP_WAKEUP_EXT0 && grund != ESP_SLEEP_WAKEUP_TIMER);
   Serial.printf("Aufwachgrund: %d %s\n", (int)grund, istTeststart ? "(Testfoto)" : "");
 
+#if PIR_VORHANDEN
   // Der Bewegungsmelder wird als Weckquelle eingerichtet.
   pinMode(PIR_PIN, INPUT_PULLDOWN);
   esp_sleep_enable_ext0_wakeup(PIR_PIN, 1);
+#else
+  Serial.println("Kein Bewegungsmelder eingestellt (PIR_VORHANDEN 0) - ich arbeite mit der Uhr.");
+#if (KONTROLLFOTO_ALLE_MINUTEN == 0)
+  Serial.println("Hinweis: KONTROLLFOTO_ALLE_MINUTEN ist 0 - ich nehme 5 Minuten.");
+#endif
+#endif
 
   blitzVorbereiten();
 

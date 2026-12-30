@@ -30,6 +30,7 @@ Du musst also nie auf „Knips“ drücken. Die Kamera macht das ganz allein.
 | **Platine** | Eine dünne grüne Tafel, auf der die kleinen elektronischen Teile festgelötet sind. Der ESP32-CAM ist so eine Platine. |
 | **Kameraauge (Objektiv)** | Die kleine runde Linse, durch die der ESP32-CAM schaut – so wie dein Auge. |
 | **Bewegungsmelder (PIR)** | Ein kleines Bauteil, das spürt, wenn sich etwas Warmes bewegt. Das klappt, weil dein Körper und der eines Vogels Wärme ausstrahlen. |
+| **Zeitauslöser** | Ein Wecker im Programm: Nach einer festen Zeit macht die Kamera ein Foto, ganz ohne Sensor. |
 | **GPIO** | Ein „Anschlussbeinchen“ am ESP32-CAM. Über solche Beinchen kann er mit anderen Teilen reden, zum Beispiel mit dem Bewegungsmelder. |
 | **Kabel / Draht** | Damit verbindest du die Teile. Strom fließt durch das Kabel wie Wasser durch einen Schlauch. |
 | **Strom / 5 Volt** | Die Energie, die der ESP32-CAM braucht. 5 Volt ist die Spannung, die ein normales USB-Ladegerät liefert. |
@@ -47,13 +48,27 @@ Du musst also nie auf „Knips“ drücken. Die Kamera macht das ganz allein.
 
 ---
 
+## 2b. Extra: Noch kein Bewegungsmelder? Trotzdem anfangen!
+
+Der Bewegungsmelder ist nur einer von zwei Wegen, wie die Kamera merkt, wann sie ein Foto machen soll. Der zweite Weg ist ein **Zeitauslöser**: Die Kamera macht einfach nach der Uhr ein Foto, zum Beispiel jede Minute. Das nennt man auch Zeitraffer.
+
+So geht es ohne Sensor:
+
+1. In deiner `config.h` zwei Zeilen ändern:
+   - `#define PIR_VORHANDEN 0` – wir haben noch keinen Bewegungsmelder
+   - `#define KONTROLLFOTO_ALLE_MINUTEN 1` – jede Minute ein Foto (5 ist sparsamer)
+2. Den Sketch hochladen, genau wie in Schritt 2 beschrieben. Beim Start macht die Kamera sofort ein Testfoto und danach immer im eingestellten Abstand.
+3. Alles andere kannst du schon üben: Empfänger starten, Fotos in der Galerie ansehen, die Vogel-Erkennung ausprobieren, am Fernseher schauen.
+4. Denk an den Strom: Ein Foto pro Minute braucht mehr Strom als eines pro Stunde. Für den Dauerbetrieb nimm lieber 5 oder 10 Minuten und ein USB-Netzteil.
+5. Wenn der Bewegungsmelder da ist: Beinchen wie im Schaltplan anschließen (VCC an 5V, GND an GND, OUT an GPIO 13) und in der `config.h` `PIR_VORHANDEN 1` und `KONTROLLFOTO_ALLE_MINUTEN 0` eintragen. Der Sketch bleibt derselbe – du musst ihn nur neu hochladen.
+
 ## 3. Was du brauchst
 
 Frag vorher einen Erwachsenen, ob du mitmachen darfst – besonders beim Strom
 und beim Werkzeug.
 
 - [ ] ein **ESP32-CAM** (die kleine Platine mit Kamera, meist „AI Thinker“ genannt)
-- [ ] einen **Bewegungsmelder HC-SR501** (das ist der PIR-Sensor)
+- [ ] einen **Bewegungsmelder HC-SR501** (das ist der PIR-Sensor) – der kann auch später kommen, siehe den Extra-Kasten nach dem Wörterbuch
 - [ ] **5 Kabel** zum Verbinden (am besten „Jumper-Kabel“ mit Steckern)
 - [ ] ein **USB-TTL-Adapter** (3,3 V / 5 V) **oder** ein „ESP32-CAM-MB“-Adapterboard,
       an das du den ESP32-CAM direkt anstecken kannst
