@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-4"
+#define FIRMWARE_VERSION "2026.12.31-5"
 
 // Wo die Kamera neue Firmware sucht. Standard: die GitHub-Pages-Seite des
 // Projekts. (In config.h kann man OTA_ADRESSE auf etwas anderes setzen.)
@@ -175,8 +175,11 @@ static bool einstellungenSpeichern() {
 // Daraufhin speichert die Kamera die Einstellungen und antwortet "VH-OK",
 // bevor sie neu startet. Das funktioniert nur ueber das USB-Kabel.
 static String serPuffer;
-static String serSsid, serPass, serUrl;
+static String serSsid, serPass, serUrl, serKey;
 static bool serPassGesetzt = false;
+static bool serKeyGesetzt = false;
+static int serModus = -1;
+static int serMin = -1;
 
 static void serielleEinstellungenLesen() {
   while (Serial.available() > 0) {
@@ -197,6 +200,13 @@ static void serielleEinstellungenLesen() {
       serUrl = zeile.substring(7);
       serUrl.trim();
       while (serUrl.endsWith("/")) serUrl.remove(serUrl.length() - 1);
+    } else if (zeile.startsWith("VH-KEY ")) {
+      serKey = zeile.substring(7);
+      serKeyGesetzt = true;
+    } else if (zeile.startsWith("VH-MODUS ")) {
+      serModus = zeile.substring(9).toInt();
+    } else if (zeile.startsWith("VH-MIN ")) {
+      serMin = zeile.substring(7).toInt();
     } else if (zeile == "VH-SET") {
       if (serSsid.length() == 0 || serUrl.length() == 0 ||
           (!serUrl.startsWith("http://") && !serUrl.startsWith("https://"))) {
@@ -206,6 +216,9 @@ static void serielleEinstellungenLesen() {
       einst.wlanName = serSsid;
       if (serPassGesetzt) einst.wlanPasswort = serPass;
       einst.empfaenger = serUrl;
+      if (serKeyGesetzt) einst.schluessel = serKey;
+      if (serModus >= 0 && serModus <= 2) einst.modus = (uint8_t)serModus;
+      if (serMin >= 0) einst.intervall = (uint16_t)(serMin > 1440 ? 1440 : serMin);
       if (einst.haus.length() == 0) einst.haus = String(VOGELHAUS_NAME);
       if (!einstellungenSpeichern()) {
         Serial.println("VH-ERR");

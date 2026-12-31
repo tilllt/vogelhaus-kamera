@@ -63,9 +63,11 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
   Das gespeicherte WLAN ist in der Liste vorausgewählt (sonst im Hand-Feld),
   „Passwort anzeigen“ macht das Getippte sichtbar, und klappt die Verbindung
   mit dem gespeicherten WLAN nicht, nennt die Seite es oben noch einmal.
-  Alternativ kann die Webflasher-Seite WLAN-Name, Passwort und Server-Adresse
-  nach dem Aufspielen per USB-Serie an die Kamera schicken
-  (`VH-SSID`/`VH-PASS`/`VH-URL`/`VH-SET`, Antwort `VH-OK`).
+  Alternativ kann die Webflasher-Seite WLAN-Name, Passwort, Server-Adresse,
+  Geräteschlüssel, Auslöser-Modus und Minuten nach dem Aufspielen per
+  USB-Serie an die Kamera schicken (`VH-SSID`/`VH-PASS`/`VH-URL`/`VH-KEY`/
+  `VH-MODUS`/`VH-MIN`/`VH-SET`, Antwort `VH-OK`). Im normalen Betrieb gibt es
+  keine Webseite auf der WLAN-IP der Kamera – sie sendet ihr Foto und schläft.
 - **OTA (Firmware ohne Kabel):** Partitionsschema `min_spiffs` (zwei
   App-Plätze `ota_0`/`ota_1`). Neue Firmware liegt auf der GitHub-Pages-Seite
   (`https://tilllt.github.io/vogelhaus-kamera/firmware/latest.json` +
@@ -86,8 +88,8 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
   (Antwort 201, Datei gespeichert, Galerie zeigt das Bild).
 - Der Sketch (Einrichtungsseite im NVS, OTA, Partitionsschema `min_spiffs`)
   wurde mit `arduino-cli 1.6.1` gegen `esp32:esp32` 4.0.0 für das Board
-  `esp32:esp32:esp32cam` übersetzt (1.270.138 Bytes, 64 % von 1.966.080).
-  Webflasher-Dateien und `latest.json` (Version `2026.12.31-4`, SHA-256)
+  `esp32:esp32:esp32cam` übersetzt (1.270.406 Bytes, 64 % von 1.966.080).
+  Webflasher-Dateien und `latest.json` (Version `2026.12.31-5`, SHA-256)
   entstehen aus demselben Lauf; `go vet` und `go test ./...` (inkl.
   OTA-Endpunkte: Größe und SHA-256 des Abbilds geprüft) sind grün.
 - Hardware: Ein erster Webflasher-Lauf auf einem echten ESP32-CAM startete
