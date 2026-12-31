@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-5"
+#define FIRMWARE_VERSION "2026.12.31-6"
 
 // Wo die Kamera neue Firmware sucht. Standard: die GitHub-Pages-Seite des
 // Projekts. (In config.h kann man OTA_ADRESSE auf etwas anderes setzen.)
@@ -77,6 +77,8 @@
 
 // --- Merker, der auch im Schlaf erhalten bleibt ---
 RTC_DATA_ATTR uint32_t bootNummer = 0;
+// Nach dem Einrichten per USB-Kabel einmal kurz im WLAN erreichbar bleiben.
+RTC_DATA_ATTR bool konfigFenster = false;
 
 // --- Einstellungen (Startwerte aus config.h, aenderbar per Einrichtungsseite) ---
 struct Einstellungen {
@@ -181,6 +183,24 @@ static bool serKeyGesetzt = false;
 static int serModus = -1;
 static int serMin = -1;
 
+// Liste der WLANs in der Umgebung ueber die serielle Leitung schicken
+// (fuer die Auswahl im Webflasher): Zeilen "VH-AP<TAB>name<TAB>dBm",
+// am Ende "VH-APENDE".
+static void serielleWlanListeSenden() {
+  WiFi.scanDelete();
+  int n = WiFi.scanNetworks();
+  for (int i = 0; i < n && i < 20; i++) {
+    String name = WiFi.SSID(i);
+    if (name.length() == 0) continue;
+    Serial.print("VH-AP\t");
+    Serial.print(name);
+    Serial.print("\t");
+    Serial.println(WiFi.RSSI(i));
+  }
+  Serial.println("VH-APENDE");
+  WiFi.scanDelete();
+}
+
 static void serielleEinstellungenLesen() {
   while (Serial.available() > 0) {
     char c = (char)Serial.read();
@@ -207,6 +227,8 @@ static void serielleEinstellungenLesen() {
       serModus = zeile.substring(9).toInt();
     } else if (zeile.startsWith("VH-MIN ")) {
       serMin = zeile.substring(7).toInt();
+    } else if (zeile == "VH-SCAN") {
+      serielleWlanListeSenden();
     } else if (zeile == "VH-SET") {
       if (serSsid.length() == 0 || serUrl.length() == 0 ||
           (!serUrl.startsWith("http://") && !serUrl.startsWith("https://"))) {
@@ -226,6 +248,7 @@ static void serielleEinstellungenLesen() {
       }
       Serial.println("VH-OK");
       Serial.flush();
+      konfigFenster = true;  // nach dem Neustart 3 Minuten im WLAN erreichbar
       delay(500);
       ESP.restart();
     }
@@ -800,19 +823,12 @@ static String wlanOptionenBauen() {
   return opt;
 }
 
-static void konfigurationsPortal() {
-  Serial.println();
-  Serial.println("=== Einrichtung: WLAN \"Vogelhaus-Setup\" oeffnen, dann http://192.168.4.1 ===");
-  WiFi.disconnect(true, false);
-  WiFi.mode(WIFI_AP_STA);
-  WiFi.setSleep(false);
-  WiFi.softAP("Vogelhaus-Setup");
-  delay(100);
-  Serial.print("Einrichtungs-Adresse: http://");
-  Serial.println(WiFi.softAPIP());
+static bool portalRoutenBereit = false;
 
-  portalDns.start(53, "*", WiFi.softAPIP());
-  wlanOptionen = wlanOptionenBauen();
+// Seiten und Aktionen der Einrichtungsseite anmelden (nur einmal).
+static void portalRoutenEinrichten() {
+  if (portalRoutenBereit) return;
+  portalRoutenBereit = true;
 
   portalServer.on("/", HTTP_GET, []() {
     portalServer.send(200, "text/html; charset=utf-8", konfigSeite("", false));
@@ -913,9 +929,25 @@ static void konfigurationsPortal() {
   });
 
   portalServer.onNotFound([]() {
-    portalServer.sendHeader("Location", String("http://") + WiFi.softAPIP().toString() + "/", true);
+    portalServer.sendHeader("Location", "/", true);
     portalServer.send(302, "text/plain", "");
   });
+}
+
+static void konfigurationsPortal() {
+  Serial.println();
+  Serial.println("=== Einrichtung: WLAN \"Vogelhaus-Setup\" oeffnen, dann http://192.168.4.1 ===");
+  WiFi.disconnect(true, false);
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.setSleep(false);
+  WiFi.softAP("Vogelhaus-Setup");
+  delay(100);
+  Serial.print("Einrichtungs-Adresse: http://");
+  Serial.println(WiFi.softAPIP());
+
+  portalDns.start(53, "*", WiFi.softAPIP());
+  wlanOptionen = wlanOptionenBauen();
+  portalRoutenEinrichten();
   portalServer.begin();
 
   while (true) {
@@ -929,6 +961,45 @@ static void konfigurationsPortal() {
     }
     delay(2);
   }
+}
+
+// Nach dem Einrichten ueber USB: drei Minuten im WLAN erreichbar sein, damit
+// man die Einrichtungsseite unter der WLAN-Adresse der Kamera oeffnen kann.
+static void konfigFensterImWlan() {
+  Serial.println("=== Konfigurationsfenster im WLAN (3 Minuten) ===");
+  WiFi.disconnect(true, false);
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
+  WiFi.begin(einst.wlanName.c_str(), einst.wlanPasswort.c_str());
+  unsigned long start = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - start < 15000) {
+    serielleEinstellungenLesen();
+    delay(250);
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("WLAN hat nicht geklappt - ich mache das Einrichtungs-WLAN auf.");
+    konfigurationsPortal();  // kehrt nicht zurueck
+  }
+  Serial.print("VH-IP ");
+  Serial.println(WiFi.localIP());
+  portalRoutenEinrichten();
+  wlanOptionen = wlanOptionenBauen();
+  portalServer.begin();
+  Serial.print("Einrichtungsseite unter http://");
+  Serial.println(WiFi.localIP());
+  neuStarten = false;
+  unsigned long ende = millis() + 180000UL;
+  while ((long)(millis() - ende) < 0) {
+    serielleEinstellungenLesen();
+    portalServer.handleClient();
+    if (neuStarten && (long)(millis() - neuStartenAb) >= 0) {
+      Serial.println("Neu starten ...");
+      delay(100);
+      ESP.restart();
+    }
+    delay(2);
+  }
+  Serial.println("Konfigurationsfenster beendet.");
 }
 
 void setup() {
@@ -945,6 +1016,13 @@ void setup() {
   if (einst.wlanName.length() == 0) {
     Serial.println("Noch kein WLAN eingerichtet.");
     konfigurationsPortal();  // kehrt nicht zurueck
+  }
+
+  if (konfigFenster) {
+    konfigFenster = false;
+    konfigFensterImWlan();
+    Serial.println("Konfigurationsfenster vorbei - weiter wie immer.");
+    ESP.restart();
   }
 
   if (einst.modus == 2) {
