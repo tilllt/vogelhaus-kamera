@@ -32,6 +32,8 @@ if [ -z "$VERSION" ]; then echo "FIRMWARE_VERSION fehlt im Sketch" >&2; exit 1; 
 SHA="$(sha256sum "$ZIEL/vogelhaus.bin" | cut -d' ' -f1)"
 SIZE="$(stat -c %s "$ZIEL/vogelhaus.bin")"
 printf '{"version":"%s","file":"vogelhaus.bin","sha256":"%s","size":%s}\n' "$VERSION" "$SHA" "$SIZE" > "$ZIEL/latest.json"
+# Die Webflasher-Seite zeigt die Version aus manifest.json - dieselbe wie im Sketch.
+sed -i -E "s/(\"version\"[[:space:]]*:[[:space:]]*\")[^\"]*(\")/\1${VERSION}\2/" "$REPO/server/static/flasher/manifest.json"
 
 echo "Firmware-Version $VERSION, $SIZE Bytes, SHA-256 $SHA"
 echo "Firmware-Teile fuer den Webflasher:"
