@@ -16,7 +16,8 @@ cp "$HIER/esp32cam-vogelhaus.ino" "$BAU/esp32cam-vogelhaus/"
 # Startwerte sind absichtlich die Beispielwerte (keine Geheimnisse im Abbild).
 cp "$HIER/config.h.example" "$BAU/esp32cam-vogelhaus/config.h"
 
-"$ARDUINO_CLI" compile --fqbn esp32:esp32:esp32cam \
+# min_spiffs: zwei gleich grosse App-Speicherplaetze (ota_0/ota_1) - noetig fuer OTA.
+"$ARDUINO_CLI" compile --fqbn "esp32:esp32:esp32cam:PartitionScheme=min_spiffs" \
   --build-path "$BAU/build" "$BAU/esp32cam-vogelhaus"
 
 mkdir -p "$ZIEL"
@@ -25,5 +26,13 @@ cp "$BAU/build/esp32cam-vogelhaus.ino.partitions.bin" "$ZIEL/partitions.bin"
 cp "$BAU/build/boot_app0.bin"                       "$ZIEL/boot_app0.bin"
 cp "$BAU/build/esp32cam-vogelhaus.ino.bin"          "$ZIEL/vogelhaus.bin"
 
+# Auskunft fuer OTA: Version steht im Sketch, Groesse und SHA-256 kommen vom Abbild.
+VERSION="$(sed -n 's/^#define FIRMWARE_VERSION "\([^"]*\)".*/\1/p' "$HIER/esp32cam-vogelhaus.ino" | head -1)"
+if [ -z "$VERSION" ]; then echo "FIRMWARE_VERSION fehlt im Sketch" >&2; exit 1; fi
+SHA="$(sha256sum "$ZIEL/vogelhaus.bin" | cut -d' ' -f1)"
+SIZE="$(stat -c %s "$ZIEL/vogelhaus.bin")"
+printf '{"version":"%s","file":"vogelhaus.bin","sha256":"%s","size":%s}\n' "$VERSION" "$SHA" "$SIZE" > "$ZIEL/latest.json"
+
+echo "Firmware-Version $VERSION, $SIZE Bytes, SHA-256 $SHA"
 echo "Firmware-Teile fuer den Webflasher:"
 ls -l "$ZIEL"

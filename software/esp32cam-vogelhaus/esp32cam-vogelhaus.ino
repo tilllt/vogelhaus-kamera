@@ -31,6 +31,8 @@
 #include <WebServer.h>
 #include <DNSServer.h>
 #include <img_converters.h>
+#include <Update.h>
+#include <psa/crypto.h>
 #include "config.h"
 
 // Fehlt eine Angabe in config.h, gelten diese Startwerte.
@@ -40,6 +42,10 @@
 #ifndef KAMERA_BEWEGUNG
 #define KAMERA_BEWEGUNG 0
 #endif
+
+// Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
+// (z. B. ...-3); webflasher-bauen.sh schreibt sie mit in latest.json.
+#define FIRMWARE_VERSION "2026.12.31-2"
 
 // --- Anschluss-Pins der Kamera auf dem AI-Thinker-Board (nicht aendern) ---
 #define CAM_PIN_PWDN   32
@@ -316,6 +322,171 @@ bool fotoSenden() {
   return erfolg;
 }
 
+// --- OTA: neue Firmware vom Server holen ----------------------------------
+// Der Server legt unter <Server>/firmware/latest eine kleine Auskunft ab:
+//   {"version":"...","file":"vogelhaus.bin","sha256":"...","size":123}
+// Die Kamera vergleicht die Version mit ihrer eigenen. Ist sie anders, laedt
+// sie <Server>/firmware/vogelhaus.bin, prueft die SHA-256-Pruefsumme und
+// schreibt das Abbild in den zweiten App-Speicherplatz (Partition ota_1).
+// Erst wenn alles passt, wird umgeschaltet und neu gestartet.
+
+static String jsonWert(const String &json, const char *schluessel) {
+  String muster = String("\"") + schluessel + "\"";
+  int p = json.indexOf(muster);
+  if (p < 0) return "";
+  p = json.indexOf(':', p + muster.length());
+  if (p < 0) return "";
+  p = json.indexOf('"', p + 1);
+  if (p < 0) return "";
+  int e = json.indexOf('"', p + 1);
+  if (e < 0) return "";
+  return json.substring(p + 1, e);
+}
+
+static long jsonZahl(const String &json, const char *schluessel) {
+  String muster = String("\"") + schluessel + "\"";
+  int p = json.indexOf(muster);
+  if (p < 0) return -1;
+  p = json.indexOf(':', p + muster.length());
+  if (p < 0) return -1;
+  String rest = json.substring(p + 1);
+  rest.trim();
+  long zahl = 0;
+  int i = 0;
+  while (i < (int)rest.length() && rest[i] >= '0' && rest[i] <= '9') {
+    zahl = zahl * 10 + (rest[i] - '0');
+    i++;
+  }
+  return i > 0 ? zahl : -1;
+}
+
+// Holt die neue Firmware, wenn der Server eine andere Version anbietet.
+// Gibt true zurueck, wenn neu gestartet wurde (dann laeuft dieser Aufruf
+// nicht zurueck); false heisst: alles beim Alten, normal weitermachen.
+static bool otaPruefen() {
+  if (einst.empfaenger.length() == 0) return false;
+
+  const String basis = einst.empfaenger;
+  HTTPClient http;
+  WiFiClientSecure sicher;
+  WiFiClient klar;
+  const String metaUrl = basis + "/firmware/latest";
+  if (metaUrl.startsWith("https://")) {
+    sicher.setInsecure();  // verschluesselt, ohne Zertifikatspruefung (wie beim Foto)
+    http.begin(sicher, metaUrl);
+  } else {
+    http.begin(klar, metaUrl);
+  }
+  http.setTimeout(8000);
+  int code = http.GET();
+  if (code != 200) {
+    Serial.printf("OTA: keine Versionsauskunft (HTTP %d)\n", code);
+    http.end();
+    return false;
+  }
+  String json = http.getString();
+  http.end();
+
+  String neu = jsonWert(json, "version");
+  String erwartet = jsonWert(json, "sha256");
+  long groesse = jsonZahl(json, "size");
+  if (neu.length() == 0 || erwartet.length() != 64 || groesse <= 0) {
+    Serial.println("OTA: Antwort vom Server ist unvollstaendig.");
+    return false;
+  }
+  if (neu == F(FIRMWARE_VERSION)) {
+    Serial.printf("OTA: Firmware ist aktuell (%s).\n", FIRMWARE_VERSION);
+    return false;
+  }
+  if (groesse > 0x1E0000L) {  // groesser als ein App-Speicherplatz (min_spiffs)
+    Serial.println("OTA: Datei ist zu gross fuer den Update-Speicher.");
+    return false;
+  }
+
+  Serial.printf("OTA: neue Firmware %s (bisher %s), %ld Bytes. Lade ...\n",
+                neu.c_str(), FIRMWARE_VERSION, groesse);
+
+  const String dateiUrl = basis + "/firmware/vogelhaus.bin";
+  HTTPClient dl;
+  WiFiClientSecure sicher2;
+  WiFiClient klar2;
+  if (dateiUrl.startsWith("https://")) {
+    sicher2.setInsecure();
+    dl.begin(sicher2, dateiUrl);
+  } else {
+    dl.begin(klar2, dateiUrl);
+  }
+  dl.setTimeout(15000);
+  int code2 = dl.GET();
+  if (code2 != 200) {
+    Serial.printf("OTA: Datei nicht bekommen (HTTP %d).\n", code2);
+    dl.end();
+    return false;
+  }
+  int angekuendigt = dl.getSize();
+  if (angekuendigt > 0 && angekuendigt != (int)groesse) {
+    Serial.println("OTA: Dateigroesse passt nicht zur Auskunft.");
+    dl.end();
+    return false;
+  }
+  if (!Update.begin((size_t)groesse)) {
+    Serial.printf("OTA: Update-Speicher laesst sich nicht vorbereiten (%s).\n", Update.errorString());
+    dl.end();
+    return false;
+  }
+
+  psa_crypto_init();
+  psa_hash_operation_t hash = PSA_HASH_OPERATION_INIT;
+  bool hashOk = (psa_hash_setup(&hash, PSA_ALG_SHA_256) == PSA_SUCCESS);
+  uint8_t puffer[1024];
+  WiFiClient *strom = dl.getStreamPtr();
+  strom->setTimeout(5000);
+  size_t geladen = 0;
+  bool fehler = !hashOk;
+  while (!fehler && geladen < (size_t)groesse) {
+    size_t wunsch = (size_t)groesse - geladen;
+    if (wunsch > sizeof(puffer)) wunsch = sizeof(puffer);
+    size_t n = strom->readBytes(puffer, wunsch);
+    if (n == 0) { fehler = true; break; }
+    if (psa_hash_update(&hash, puffer, n) != PSA_SUCCESS) { fehler = true; break; }
+    if (Update.write(puffer, n) != n) { fehler = true; break; }
+    geladen += n;
+  }
+  uint8_t digest[32];
+  size_t digestLaenge = 0;
+  if (!fehler && psa_hash_finish(&hash, digest, sizeof(digest), &digestLaenge) != PSA_SUCCESS) {
+    fehler = true;
+  }
+  if (fehler) psa_hash_abort(&hash);
+  dl.end();
+
+  char istHex[65];
+  istHex[0] = 0;
+  if (!fehler && digestLaenge == 32) {
+    for (int i = 0; i < 32; i++) snprintf(istHex + i * 2, 3, "%02x", digest[i]);
+  }
+
+  if (fehler || geladen != (size_t)groesse) {
+    Update.abort();
+    Serial.printf("OTA: Laden unvollstaendig (%u von %ld Bytes) - nichts geaendert.\n",
+                  (unsigned)geladen, groesse);
+    return false;
+  }
+  if (!erwartet.equalsIgnoreCase(istHex)) {
+    Update.abort();
+    Serial.println("OTA: Pruefsumme passt nicht - nichts installiert.");
+    return false;
+  }
+  if (!Update.end(true)) {
+    Serial.printf("OTA: Installieren hat nicht geklappt (%s).\n", Update.errorString());
+    return false;
+  }
+  Serial.println("OTA: Neue Firmware ist installiert. Neustart ...");
+  delay(300);
+  ESP.restart();
+  return true;
+}
+
 void schlafenLegen() {
   if (einst.modus == 1) {
     // Warten, bis der Bewegungsmelder wieder "ruhig" ist, sonst wacht der
@@ -352,14 +523,21 @@ static void kameraBewegungBetrieb() {
     Serial.println("WLAN hat nicht geklappt - ich mache das Einrichtungs-WLAN auf.");
     konfigurationsPortal();  // kehrt nicht zurueck
   }
+  otaPruefen();
 
   unsigned long letztesFoto = 0;
   unsigned long letzterWlanVersuch = 0;
+  unsigned long letzteOtaPruefung = millis();
 
   while (true) {
     if (WiFi.status() != WL_CONNECTED && millis() - letzterWlanVersuch > 5000) {
       letzterWlanVersuch = millis();
       wlanVerbinden();
+    }
+    // Im Dauerbetrieb ab und zu (alle 6 Stunden) nach neuer Firmware sehen.
+    if (WiFi.status() == WL_CONNECTED && millis() - letzteOtaPruefung > 6UL * 3600UL * 1000UL) {
+      letzteOtaPruefung = millis();
+      otaPruefen();
     }
 
     camera_fb_t *fb = esp_camera_fb_get();
@@ -414,6 +592,11 @@ static String wlanOptionen;
 static bool neuStarten = false;
 static unsigned long neuStartenAb = 0;
 
+// Zustand vom Firmware-Upload ueber die Einrichtungsseite (manuelles OTA).
+static bool otaLaeuft = false;
+static bool otaErfolg = false;
+static String otaFehler;
+
 static String htmlSicher(const String &text) {
   String r = text;
   r.replace("&", "&amp;");
@@ -431,6 +614,7 @@ static String konfigSeite(const String &meldung, bool gut) {
          "<title>Vogelhaus einrichten</title><style>"
          "body{font-family:system-ui,-apple-system,\"Segoe UI\",sans-serif;background:#0c1014;color:#eef4f8;margin:0;padding:24px;line-height:1.45}"
          "main{max-width:620px;margin:0 auto}h1{font-size:1.65rem;margin:0 0 6px}"
+         "h2{font-size:1.15rem;margin:28px 0 6px}"
          "p.hinweis{color:#b9c9d6;margin:0 0 8px}"
          "label{display:block;margin:16px 0 5px;font-weight:600}"
          "input,select{width:100%;box-sizing:border-box;font-size:1.15rem;padding:12px;border-radius:10px;"
@@ -476,7 +660,16 @@ static String konfigSeite(const String &meldung, bool gut) {
          "<label for=\"min\">Minuten (Zeitausl&ouml;ser; bei Bewegungsmelder zus&auml;tzlich alle X Minuten ein Kontrollfoto, 0 = aus)</label>"
          "<input id=\"min\" name=\"min\" type=\"number\" min=\"0\" max=\"1440\" value=\"");
   s += String(einst.intervall);
-  s += F("\"><button type=\"submit\">Speichern und neu starten</button></form></main></body></html>");
+  s += F("\"><button type=\"submit\">Speichern und neu starten</button></form>"
+         "<h2>Neue Firmware (OTA)</h2>"
+         "<p class=\"klein\">Aktuelle Version: ");
+  s += F(FIRMWARE_VERSION);
+  s += F(". Die Kamera holt sich neue Firmware auch von selbst vom Server, sobald sie im WLAN ist. "
+         "Hier kann man eine Firmware-Datei (.bin) von Hand hochladen, falls das nicht klappt.</p>"
+         "<form method=\"post\" action=\"/ota\" enctype=\"multipart/form-data\">"
+         "<input type=\"file\" name=\"firmware\" accept=\".bin\" required>"
+         "<button type=\"submit\">Firmware hochladen und neu starten</button></form>"
+         "</main></body></html>");
   return s;
 }
 
@@ -560,6 +753,50 @@ static void konfigurationsPortal() {
     neuStarten = true;
   });
 
+  // Manuelles OTA: Firmware-Datei aus dem Browser hochladen.
+  portalServer.on("/ota", HTTP_POST, []() {
+    if (otaErfolg) {
+      portalServer.send(200, "text/html; charset=utf-8",
+                        konfigSeite("Neue Firmware ist gespeichert. Die Kamera startet jetzt neu ...", true));
+      neuStartenAb = millis() + 2000;
+      neuStarten = true;
+    } else {
+      String text = "Hochladen hat nicht geklappt.";
+      if (otaFehler.length() > 0) text += " (" + otaFehler + ")";
+      portalServer.send(200, "text/html; charset=utf-8", konfigSeite(text, false));
+    }
+  }, []() {
+    HTTPUpload &up = portalServer.upload();
+    if (up.status == UPLOAD_FILE_START) {
+      Serial.printf("Firmware-Upload startet: %s (%u Bytes)\n", up.filename.c_str(),
+                    (unsigned)up.totalSize);
+      otaErfolg = false;
+      otaFehler = "";
+      otaLaeuft = Update.begin(up.totalSize > 0 ? up.totalSize : UPDATE_SIZE_UNKNOWN);
+      if (!otaLaeuft) otaFehler = Update.errorString();
+    } else if (up.status == UPLOAD_FILE_WRITE) {
+      if (otaLaeuft && Update.write(up.buf, up.currentSize) != up.currentSize) {
+        otaFehler = Update.errorString();
+        otaLaeuft = false;
+        Update.abort();
+      }
+    } else if (up.status == UPLOAD_FILE_END) {
+      if (otaLaeuft) {
+        if (Update.end(true)) {
+          otaErfolg = true;
+          Serial.println("Firmware-Upload ok.");
+        } else {
+          otaFehler = Update.errorString();
+        }
+      }
+      otaLaeuft = false;
+    } else if (up.status == UPLOAD_FILE_ABORTED) {
+      Update.abort();
+      otaLaeuft = false;
+      otaFehler = "abgebrochen";
+    }
+  });
+
   portalServer.onNotFound([]() {
     portalServer.sendHeader("Location", String("http://") + WiFi.softAPIP().toString() + "/", true);
     portalServer.send(302, "text/plain", "");
@@ -625,6 +862,7 @@ void setup() {
     Serial.println("WLAN hat nicht geklappt - ich mache das Einrichtungs-WLAN auf.");
     konfigurationsPortal();  // kehrt nicht zurueck
   }
+  otaPruefen();  // falls der Server eine neue Firmware hat; startet dann neu
   delay(300);
   bool fotoOk = fotoSenden();
   Serial.println(fotoOk ? "Foto wurde geschickt!" : "Foto konnte nicht geschickt werden.");

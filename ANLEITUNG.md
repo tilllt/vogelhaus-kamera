@@ -102,6 +102,18 @@ Dazu eine Brücke von **IO0** nach **GND** legen (IO0 ist einer der Anschlusspin
 
 **Praktisch:** Die Einstellungen bleiben in der Kamera gespeichert. Wenn du später ein anderes WLAN oder einen anderen Server willst, musst du nichts neu aufspielen: Schon beim Start, spätestens wenn das WLAN nicht klappt, macht die Kamera wieder das WLAN **Vogelhaus-Setup** auf. Die Seite zeigt dein Passwort nicht an – leer lassen heißt „Passwort bleibt wie es war“.
 
+## 2e. Extra: Neue Firmware ohne Kabel (OTA)
+
+**OTA** heißt „over the air“, also „durch die Luft“. Gemeint ist: Die Kamera holt sich eine neue Firmware über das WLAN, ganz ohne USB-Kabel und ohne Computer-Programm.
+
+**Einmal mit Kabel:** Damit das klappt, muss die Kamera einmal die neue Firmware mit OTA-Fähigkeit bekommen – per Webflasher (Abschnitt 2d) oder mit der Arduino IDE. Die ältere Firmware kann OTA noch nicht. Danach brauchst du das Kabel nicht mehr.
+
+**Von allein:** Sobald die Kamera im WLAN ist, fragt sie beim Server nach der neuesten Version (`https://<dein-server>/firmware/latest`). Ist dort eine andere Version als die eigene, lädt sie die neue Firmware (`vogelhaus.bin`), rechnet eine Prüfsumme nach (SHA-256 – das ist wie ein Fingerabdruck der Datei) und speichert sie in den zweiten Firmware-Platz. Erst wenn Größe und Prüfsumme genau passen, startet sie mit der neuen Firmware neu. Stimmt etwas nicht (WLAN weg, Datei kaputt), bleibt die alte Firmware einfach in Betrieb. Im Dauerbetrieb (Kamera-Bewegungssuche) schaut sie alle 6 Stunden nach.
+
+**Von Hand:** Öffne das WLAN **Vogelhaus-Setup** und die Seite `http://192.168.4.1`. Unten steht „Neue Firmware (OTA)“ mit der aktuellen Version. Dort eine Firmware-Datei (`.bin`) auswählen und **Firmware hochladen und neu starten** drücken.
+
+**Gut zu wissen:** Die Prüfsumme schützt vor halb geladenen oder vertauschten Dateien. Lade nur Firmware von deinem eigenen Server oder aus dem Projekt hoch. Auf der Einrichtungsseite steht die Versionsnummer, damit du siehst, was gerade läuft.
+
 ## 3. Was du brauchst
 
 Frag vorher einen Erwachsenen, ob du mitmachen darfst – besonders beim Strom

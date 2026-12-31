@@ -20,11 +20,11 @@ versteht (mit einem Erwachsenen für Strom und Werkzeug):
 | `ANLEITUNG.md` | Schritt-für-Schritt-Anleitung in einfacher Sprache, mit Wörterbuch, Schaltplan, Fehlersuche und Tierschutz-Hinweisen |
 | `software/esp32cam-vogelhaus/` | Sketch für die Arduino IDE (ESP32-CAM „AI Thinker“ + Bewegungsmelder HC-SR501 an GPIO 13; geht auch **ohne** Sensor mit Zeitauslöser `PIR_VORHANDEN 0` oder mit Kamera-Bewegungssuche `KAMERA_BEWEGUNG 1` im Dauerbetrieb) |
 | `software/empfaenger/` | Kleiner Python-Empfänger für den Einstieg (nur Standardbibliothek, eine Galerie-Seite) |
-| `server/` | **Vollständiger Server in Go**: Galerie, Suche, Vogel-Erkennung per BYOK, OIDC-Anmeldung, TV-Ansicht (`/tv`), **Webflasher** (`/flasher`) mit eingebetteter Firmware, Dockerfile |
+| `server/` | **Vollständiger Server in Go**: Galerie, Suche, Vogel-Erkennung per BYOK, OIDC-Anmeldung, TV-Ansicht (`/tv`), **Webflasher** (`/flasher`) mit eingebetteter Firmware, **OTA-Auslieferung** (`/firmware/latest`, `/firmware/vogelhaus.bin`), Dockerfile |
 | `tv-app/` | **App für Samsung Smart TV** (Tizen-Web-App): fragt die Server-Adresse ab und öffnet die TV-Ansicht; Anleitung zum Bauen/Signieren |
 | `deploy/` | **Betriebsstapel** (Docker Compose) mit PicoIDP (OpenID Connect), Vogelhaus-Server und Caddy für HTTPS |
 | `docs/VOGELERKENNUNG.md` | Geprüfte Dienste zur Vogelbestimmung und wie BYOK funktioniert |
-| `server/static/flasher/` | Webflasher-Seite (`/flasher`), `manifest.json` und Firmware-Teile für esp-web-tools; Firmware daraus baut `software/esp32cam-vogelhaus/webflasher-bauen.sh` |
+| `server/static/flasher/` | Webflasher-Seite (`/flasher`), `manifest.json`, Firmware-Teile für esp-web-tools und `firmware/latest.json` (Version, Größe, SHA-256) für OTA; baut `software/esp32cam-vogelhaus/webflasher-bauen.sh` |
 | `.github/workflows/pages.yml` | veröffentlicht `server/static/flasher/` als GitHub-Pages-Seite (Spiegel des Repos: `tilllt/vogelhaus-kamera`, Quelle: Forgejo `git.n0ne.de/till/vogelhaus-kamera`) |
 
 ## Zwei Wege
@@ -60,6 +60,13 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
   Unter `http://192.168.4.1` stehen WLAN, Server-Adresse, Vogelhaus-Name,
   Geräteschlüssel und Auslöser-Modus (Zeit / PIR / Kamera) zur Auswahl;
   gespeichert wird im NVS der Kamera, ein Neubespielen ist nicht nötig.
+- **OTA (Firmware ohne Kabel):** Partitionsschema `min_spiffs` (zwei
+  App-Plätze `ota_0`/`ota_1`). Die Kamera fragt beim Start (im Dauerbetrieb
+  alle 6 Stunden) `<Server>/firmware/latest` ab, vergleicht die Version mit
+  `FIRMWARE_VERSION`, lädt `<Server>/firmware/vogelhaus.bin`, prüft Größe und
+  SHA-256 und schaltet erst dann um; im `Vogelhaus-Setup` gibt es zusätzlich
+  einen Datei-Upload. Die Version wird im Sketch hochgezählt,
+  `webflasher-bauen.sh` schreibt `latest.json` passend zum Abbild.
 - **Python-Empfänger starten:** `python3 empfaenger.py` (Optionen: `--port`, `--ordner`)
 - **Go-Server:** `go test ./...`, Docker: `docker build -t vogelhaus-server ./server`
 - **OIDC:** PicoIDP `v0.9.4` im Compose-Stapel, selbst gebaut und in der eigenen Registry (`git.n0ne.de/till/picoidp`, per Digest festgenagelt; siehe `deploy/picoidp-selbstbau.md`); Redirect-URI `<BASE_URL>/auth/callback`
@@ -68,11 +75,16 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
 
 - `empfaenger.py` wurde mit einem echten JPEG per HTTP-POST getestet
   (Antwort 201, Datei gespeichert, Galerie zeigt das Bild).
-- Der Sketch (mit Einrichtungsseite im NVS) wurde mit `arduino-cli 1.6.1`
-  gegen `esp32:esp32` 4.0.0 für das Board `esp32:esp32:esp32cam` übersetzt
-  (1.254.958 Bytes, 39 % des Programmspeichers). Hardware-Lauf auf einem
-  echten ESP32-CAM (inkl. Aufspielen per Webflasher und Bedienung der
-  Einrichtungsseite) steht noch aus.
+- Der Sketch (Einrichtungsseite im NVS, OTA, Partitionsschema `min_spiffs`)
+  wurde mit `arduino-cli 1.6.1` gegen `esp32:esp32` 4.0.0 für das Board
+  `esp32:esp32:esp32cam` übersetzt (1.267.314 Bytes, 64 % von 1.966.080).
+  Webflasher-Dateien und `latest.json` (Version `2026.12.31-2`, SHA-256)
+  entstehen aus demselben Lauf; `go vet` und `go test ./...` (inkl.
+  OTA-Endpunkte: Größe und SHA-256 des Abbilds geprüft) sind grün.
+- Hardware: Ein erster Webflasher-Lauf auf einem echten ESP32-CAM startete
+  die Firmware (Kamera-Initialisierung und WLAN-Versuch im Log), die
+  Einrichtung per `Vogelhaus-Setup` und ein OTA-Durchlauf auf dem Gerät
+  stehen noch aus.
 - Webflasher im Browser geprüft: `/flasher` leitet auf `/static/flasher/`,
   `esp-web-install-button` (esp-web-tools 10.5.2 vom CDN) ist geladen und
   zeigt „Connect“, `manifest.json` (ESP32, vier Teile mit Offsets 0x1000,

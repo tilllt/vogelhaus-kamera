@@ -142,6 +142,34 @@ func (a *App) Routen() {
 		}
 		http.Redirect(w, r, ziel, http.StatusFound)
 	})
+	// OTA fuer die Kamera: Versionsauskunft und Firmware-Abbild.
+	m.HandleFunc("GET /firmware/latest", a.FirmwareNeueste)
+	m.HandleFunc("GET /firmware/vogelhaus.bin", a.FirmwareAbbild)
+}
+
+// FirmwareNeueste liefert die Auskunft fuer das OTA der Kamera (latest.json).
+func (a *App) FirmwareNeueste(w http.ResponseWriter, r *http.Request) {
+	daten, err := webDateien.ReadFile("static/flasher/firmware/latest.json")
+	if err != nil {
+		http.Error(w, "keine Firmware-Auskunft vorhanden", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(daten)
+}
+
+// FirmwareAbbild liefert das aktuelle Firmware-Abbild fuer das OTA der Kamera.
+func (a *App) FirmwareAbbild(w http.ResponseWriter, r *http.Request) {
+	daten, err := webDateien.ReadFile("static/flasher/firmware/vogelhaus.bin")
+	if err != nil {
+		http.Error(w, "kein Firmware-Abbild vorhanden", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Length", strconv.Itoa(len(daten)))
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(daten)
 }
 
 func (a *App) Healthz(w http.ResponseWriter, r *http.Request) {

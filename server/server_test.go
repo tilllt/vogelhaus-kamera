@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"math/big"
 	"mime"
@@ -943,6 +944,62 @@ func TestWebflasher(t *testing.T) {
 	}
 }
 
+
+func TestFirmwareOta(t *testing.T) {
+	_, srv := testApp(t, nil)
+
+	resp, err := http.Get(srv.URL + "/firmware/latest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	daten, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatalf("/firmware/latest: HTTP %d", resp.StatusCode)
+	}
+	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+		t.Errorf("Content-Type %q", ct)
+	}
+	var info struct {
+		Version string `json:"version"`
+		File    string `json:"file"`
+		SHA256  string `json:"sha256"`
+		Size    int    `json:"size"`
+	}
+	if err := json.Unmarshal(daten, &info); err != nil {
+		t.Fatalf("latest kein JSON: %v (%s)", err, daten)
+	}
+	if info.Version == "" || info.File != "vogelhaus.bin" || len(info.SHA256) != 64 || info.Size < 100000 {
+		t.Fatalf("latest.json unvollstaendig: %+v", info)
+	}
+
+	resp, err = http.Get(srv.URL + "/firmware/vogelhaus.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	abbild, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatalf("/firmware/vogelhaus.bin: HTTP %d", resp.StatusCode)
+	}
+	if len(abbild) != info.Size {
+		t.Fatalf("Abbild ist %d Bytes, latest.json sagt %d", len(abbild), info.Size)
+	}
+	summe := sha256.Sum256(abbild)
+	if !strings.EqualFold(info.SHA256, fmt.Sprintf("%x", summe)) {
+		t.Fatalf("SHA-256 passt nicht: latest=%s ist=%x", info.SHA256, summe)
+	}
+	// Das ausgelieferte Abbild ist dasselbe wie im Webflasher.
+	resp, err = http.Get(srv.URL + "/static/flasher/firmware/vogelhaus.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	flasher, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if string(flasher) != string(abbild) {
+		t.Error("/firmware/vogelhaus.bin und Webflasher-Abbild unterscheiden sich")
+	}
+}
 
 func TestKonfigBehaeltIssuerSchraegstrich(t *testing.T) {
 	t.Setenv("AUTH_DEV", "1")

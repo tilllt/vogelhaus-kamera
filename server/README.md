@@ -66,6 +66,8 @@ Siehe `../deploy/README.md`. Kurzfassung der Umgebungsvariablen:
 | `GET /anmelden`, `GET /auth/callback`, `POST /abmelden` | — | OIDC-Anmeldung (Code + PKCE S256) und Abmeldung |
 | `GET /healthz` | — | Lebenszeichen (DB erreichbar) |
 | `GET /flasher` → `/static/flasher/` | frei | Webflasher-Seite für den ESP32-CAM (Chrome/Edge; Firmware-Teile unter `firmware/`, `manifest.json`) |
+| `GET /firmware/latest` | frei | OTA-Auskunft für die Kamera: `{"version","file","sha256","size"}` (aus `static/flasher/firmware/latest.json`, `Cache-Control: no-store`) |
+| `GET /firmware/vogelhaus.bin` | frei | aktuelles Firmware-Abbild für OTA (dasselbe wie im Webflasher) |
 | `GET /static/...` | frei | CSS, Skripte, Webflasher und Firmware-Teile (eingebettet, keine Zugangsdaten) |
 
 Suche: mehrere Wörter werden UND-verknüpft und suchen in Art,
