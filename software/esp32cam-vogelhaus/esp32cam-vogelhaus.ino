@@ -44,8 +44,14 @@
 #endif
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
-// (z. B. ...-3); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-2"
+// (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
+#define FIRMWARE_VERSION "2026.12.31-3"
+
+// Wo die Kamera neue Firmware sucht. Standard: die GitHub-Pages-Seite des
+// Projekts. (In config.h kann man OTA_ADRESSE auf etwas anderes setzen.)
+#ifndef OTA_ADRESSE
+#define OTA_ADRESSE "https://tilllt.github.io/vogelhaus-kamera"
+#endif
 
 // --- Anschluss-Pins der Kamera auf dem AI-Thinker-Board (nicht aendern) ---
 #define CAM_PIN_PWDN   32
@@ -364,34 +370,49 @@ static long jsonZahl(const String &json, const char *schluessel) {
 // Gibt true zurueck, wenn neu gestartet wurde (dann laeuft dieser Aufruf
 // nicht zurueck); false heisst: alles beim Alten, normal weitermachen.
 static bool otaPruefen() {
-  if (einst.empfaenger.length() == 0) return false;
+  // Bevorzugt kommt die Firmware von der GitHub-Pages-Seite (OTA_ADRESSE).
+  // Klappt das nicht, wird der eigene Server (einst.empfaenger) gefragt.
+  String quellen[2] = { String(OTA_ADRESSE), einst.empfaenger };
+  String basis, neu, erwartet;
+  long groesse = -1;
+  bool infoOk = false;
 
-  const String basis = einst.empfaenger;
-  HTTPClient http;
-  WiFiClientSecure sicher;
-  WiFiClient klar;
-  const String metaUrl = basis + "/firmware/latest";
-  if (metaUrl.startsWith("https://")) {
-    sicher.setInsecure();  // verschluesselt, ohne Zertifikatspruefung (wie beim Foto)
-    http.begin(sicher, metaUrl);
-  } else {
-    http.begin(klar, metaUrl);
-  }
-  http.setTimeout(8000);
-  int code = http.GET();
-  if (code != 200) {
-    Serial.printf("OTA: keine Versionsauskunft (HTTP %d)\n", code);
+  for (int q = 0; q < 2 && !infoOk; q++) {
+    if (quellen[q].length() == 0) continue;
+    if (q == 1 && quellen[1] == quellen[0]) continue;
+
+    HTTPClient http;
+    WiFiClientSecure sicher;
+    WiFiClient klar;
+    const String metaUrl = quellen[q] + "/firmware/latest.json";
+    if (metaUrl.startsWith("https://")) {
+      sicher.setInsecure();  // verschluesselt, ohne Zertifikatspruefung (wie beim Foto)
+      http.begin(sicher, metaUrl);
+    } else {
+      http.begin(klar, metaUrl);
+    }
+    http.setTimeout(8000);
+    int code = http.GET();
+    if (code != 200) {
+      Serial.printf("OTA: %s/firmware/latest.json antwortet nicht (HTTP %d)\n", quellen[q].c_str(), code);
+      http.end();
+      continue;
+    }
+    String json = http.getString();
     http.end();
-    return false;
-  }
-  String json = http.getString();
-  http.end();
 
-  String neu = jsonWert(json, "version");
-  String erwartet = jsonWert(json, "sha256");
-  long groesse = jsonZahl(json, "size");
-  if (neu.length() == 0 || erwartet.length() != 64 || groesse <= 0) {
-    Serial.println("OTA: Antwort vom Server ist unvollstaendig.");
+    neu = jsonWert(json, "version");
+    erwartet = jsonWert(json, "sha256");
+    groesse = jsonZahl(json, "size");
+    if (neu.length() == 0 || erwartet.length() != 64 || groesse <= 0) {
+      Serial.println("OTA: Antwort auf die Versionsauskunft ist unvollstaendig.");
+      continue;
+    }
+    basis = quellen[q];
+    infoOk = true;
+  }
+  if (!infoOk) {
+    Serial.println("OTA: keine brauchbare Versionsauskunft gefunden.");
     return false;
   }
   if (neu == F(FIRMWARE_VERSION)) {

@@ -57,6 +57,12 @@
 //     0 = nein (Standard).
 #define KAMERA_BEWEGUNG 0
 
+// 5d) Woher soll die Kamera neue Firmware holen (OTA)?
+//     Standard ist die GitHub-Seite des Projekts. Nur aendern, wenn du die
+//     Firmware woanders hinlegst (dort muessen firmware/latest.json und
+//     firmware/vogelhaus.bin liegen).
+// #define OTA_ADRESSE "https://tilllt.github.io/vogelhaus-kamera"
+
 // 6) Soll die Blitz-Lampe an der Kamera leuchten?
 //    0 = aus (empfohlen: grelles Licht erschreckt Voegel).
 //    1 = an.

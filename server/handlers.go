@@ -144,6 +144,7 @@ func (a *App) Routen() {
 	})
 	// OTA fuer die Kamera: Versionsauskunft und Firmware-Abbild.
 	m.HandleFunc("GET /firmware/latest", a.FirmwareNeueste)
+	m.HandleFunc("GET /firmware/latest.json", a.FirmwareNeueste)
 	m.HandleFunc("GET /firmware/vogelhaus.bin", a.FirmwareAbbild)
 }
 

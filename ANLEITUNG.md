@@ -108,11 +108,11 @@ Dazu eine Brücke von **IO0** nach **GND** legen (IO0 ist einer der Anschlusspin
 
 **Einmal mit Kabel:** Damit das klappt, muss die Kamera einmal die neue Firmware mit OTA-Fähigkeit bekommen – per Webflasher (Abschnitt 2d) oder mit der Arduino IDE. Die ältere Firmware kann OTA noch nicht. Danach brauchst du das Kabel nicht mehr.
 
-**Von allein:** Sobald die Kamera im WLAN ist, fragt sie beim Server nach der neuesten Version (`https://<dein-server>/firmware/latest`). Ist dort eine andere Version als die eigene, lädt sie die neue Firmware (`vogelhaus.bin`), rechnet eine Prüfsumme nach (SHA-256 – das ist wie ein Fingerabdruck der Datei) und speichert sie in den zweiten Firmware-Platz. Erst wenn Größe und Prüfsumme genau passen, startet sie mit der neuen Firmware neu. Stimmt etwas nicht (WLAN weg, Datei kaputt), bleibt die alte Firmware einfach in Betrieb. Im Dauerbetrieb (Kamera-Bewegungssuche) schaut sie alle 6 Stunden nach.
+**Von allein:** Sobald die Kamera im WLAN ist, fragt sie nach der neuesten Version. Die Firmware liegt auf der GitHub-Seite des Projekts (`https://tilllt.github.io/vogelhaus-kamera/firmware/latest.json`); klappt das nicht, fragt sie deinen Server (`https://<dein-server>/firmware/latest.json`). Ist dort eine andere Version als die eigene, lädt sie die neue Firmware (`vogelhaus.bin`), rechnet eine Prüfsumme nach (SHA-256 – das ist wie ein Fingerabdruck der Datei) und speichert sie in den zweiten Firmware-Platz. Erst wenn Größe und Prüfsumme genau passen, startet sie mit der neuen Firmware neu. Stimmt etwas nicht (WLAN weg, Datei kaputt), bleibt die alte Firmware einfach in Betrieb. Im Dauerbetrieb (Kamera-Bewegungssuche) schaut sie alle 6 Stunden nach.
 
 **Von Hand:** Öffne das WLAN **Vogelhaus-Setup** und die Seite `http://192.168.4.1`. Unten steht „Neue Firmware (OTA)“ mit der aktuellen Version. Dort eine Firmware-Datei (`.bin`) auswählen und **Firmware hochladen und neu starten** drücken.
 
-**Gut zu wissen:** Die Prüfsumme schützt vor halb geladenen oder vertauschten Dateien. Lade nur Firmware von deinem eigenen Server oder aus dem Projekt hoch. Auf der Einrichtungsseite steht die Versionsnummer, damit du siehst, was gerade läuft.
+**Gut zu wissen:** Die Prüfsumme schützt vor halb geladenen oder vertauschten Dateien. Neue Firmware kommt aus dem Projekt (GitHub-Seite) oder von deinem eigenen Server. Auf der Einrichtungsseite steht die Versionsnummer, damit du siehst, was gerade läuft.
 
 ## 3. Was du brauchst
 
