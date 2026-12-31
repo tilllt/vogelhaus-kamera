@@ -126,6 +126,14 @@ static void einstellungenLaden() {
   if (einst.modus > 2) einst.modus = 0;
   if (einst.intervall > 1440) einst.intervall = 1440;
   while (einst.empfaenger.endsWith("/")) einst.empfaenger.remove(einst.empfaenger.length() - 1);
+
+  // Die Beispielwerte aus config.h.example sind Platzhalter, keine echte
+  // Einrichtung. Wer sie unveraendert im Abbild hat (z. B. beim Webflasher),
+  // landet deshalb wie beim allerersten Start im Einrichtungs-WLAN, statt
+  // vergeblich ein WLAN namens "DEIN_WLAN_NAME" zu suchen.
+  if (einst.wlanName == F("DEIN_WLAN_NAME")) einst.wlanName = "";
+  if (einst.wlanPasswort == F("DEIN_WLAN_PASSWORT")) einst.wlanPasswort = "";
+  if (einst.empfaenger == F("http://192.168.1.23:8000")) einst.empfaenger = "";
 }
 
 static void einstellungenSpeichern() {
