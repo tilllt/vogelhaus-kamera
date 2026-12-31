@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-6"
+#define FIRMWARE_VERSION "2026.12.31-8"
 
 // Wo die Kamera neue Firmware sucht. Standard: die GitHub-Pages-Seite des
 // Projekts. (In config.h kann man OTA_ADRESSE auf etwas anderes setzen.)
@@ -92,6 +92,8 @@ struct Einstellungen {
 };
 static Einstellungen einst;
 static void konfigurationsPortal();  // unten ausgefuehrt
+static void konfigServerDauerbetriebVorbereiten();
+static void konfigServerDauerbetriebBedienen();
 
 static uint8_t standardModus() {
 #if KAMERA_BEWEGUNG
@@ -229,6 +231,13 @@ static void serielleEinstellungenLesen() {
       serMin = zeile.substring(7).toInt();
     } else if (zeile == "VH-SCAN") {
       serielleWlanListeSenden();
+    } else if (zeile == "VH-KONFIG") {
+      // Einrichtungsseite spaeter noch einmal oeffnen (3 Minuten im WLAN).
+      Serial.println("VH-KONFIG-OK");
+      Serial.flush();
+      konfigFenster = true;
+      delay(200);
+      ESP.restart();
     } else if (zeile == "VH-SET") {
       if (serSsid.length() == 0 || serUrl.length() == 0 ||
           (!serUrl.startsWith("http://") && !serUrl.startsWith("https://"))) {
@@ -316,7 +325,10 @@ static void blitzVorbereiten() {
 #endif
 }
 
+static bool kameraBereit = false;
+
 bool kameraStarten() {
+  if (kameraBereit) return true;
   camera_config_t config = {};
   config.ledc_channel = LEDC_CHANNEL_0;
   config.ledc_timer   = LEDC_TIMER_0;
@@ -355,6 +367,7 @@ bool kameraStarten() {
     Serial.printf("Kamera startet nicht (Fehler 0x%x)\n", err);
     return false;
   }
+  kameraBereit = true;
   return true;
 }
 
@@ -637,12 +650,14 @@ static void kameraBewegungBetrieb() {
     konfigurationsPortal();  // kehrt nicht zurueck
   }
   otaPruefen();
+  konfigServerDauerbetriebVorbereiten();
 
   unsigned long letztesFoto = 0;
   unsigned long letzterWlanVersuch = 0;
   unsigned long letzteOtaPruefung = millis();
 
   while (true) {
+    konfigServerDauerbetriebBedienen();
     if (WiFi.status() != WL_CONNECTED && millis() - letzterWlanVersuch > 5000) {
       letzterWlanVersuch = millis();
       wlanVerbinden();
@@ -737,6 +752,7 @@ static String konfigSeite(const String &meldung, bool gut) {
          ".meldung{background:#3a1d1d;border:2px solid #7a3030;border-radius:10px;padding:10px 14px;margin:12px 0}"
          ".gut{background:#16281c;border-color:#2c5a3a}.klein{color:#9fb2c1;font-size:.95rem;margin:4px 0 0}"
          "button.auge{width:auto;margin-top:8px;padding:9px 14px;font-size:1rem;font-weight:600;background:#24303b;color:#eef4f8}"
+         "a.knopf{display:inline-block;margin:10px 0 4px;padding:12px 18px;border-radius:10px;background:#2ea043;color:#fff;text-decoration:none;font-weight:700}"
          "</style></head><body><main><h1>Vogelhaus-Kamera einrichten</h1>");
   if (einst.wlanName.length() > 0) {
     s += F("<p class=\"meldung\">Mit dem gespeicherten WLAN &quot;");
@@ -751,6 +767,7 @@ static String konfigSeite(const String &meldung, bool gut) {
   }
   s += F("<p class=\"hinweis\">Hier kommt alles rein, was die Kamera wissen muss: WLAN, Server, Name, Ausl&ouml;ser. "
          "Sie merkt es sich und muss daf&uuml;r nie wieder neu bespielt werden.</p>"
+         "<p><a class=\"knopf\" href=\"/live\" target=\"_blank\">Live-Bild ansehen</a></p>"
          "<form method=\"post\" action=\"/speichern\">"
          "<label for=\"ssid\">WLAN aus der Liste</label>"
          "<select id=\"ssid\" name=\"ssid\"><option value=\"\">- bitte ausw&auml;hlen -</option>");
@@ -832,6 +849,38 @@ static void portalRoutenEinrichten() {
 
   portalServer.on("/", HTTP_GET, []() {
     portalServer.send(200, "text/html; charset=utf-8", konfigSeite("", false));
+  });
+
+  // Live-Bild-Seite: das Bild wird mehrmals pro Sekunde neu geladen.
+  portalServer.on("/live", HTTP_GET, []() {
+    String seite = F("<!DOCTYPE html><html lang=\"de\"><head><meta charset=\"utf-8\">"
+                     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                     "<title>Vogelhaus Live-Bild</title><style>"
+                     "body{font-family:system-ui,-apple-system,\"Segoe UI\",sans-serif;background:#0c1014;color:#eef4f8;margin:0;padding:20px;text-align:center}"
+                     "h1{font-size:1.4rem;margin:0 0 12px}"
+                     "img{max-width:100%;height:auto;border-radius:12px;border:2px solid #2a3844;background:#000}"
+                     "a{color:#8fc3ff}</style></head><body><h1>Live-Bild der Kamera</h1>"
+                     "<img id=\"bild\" alt=\"Live-Bild\"><p><a href=\"/\">&larr; Zur&uuml;ck zur Einrichtung</a></p>"
+                     "<script>var b=document.getElementById('bild');function n(){b.src='/live.jpg?t='+Date.now();}"
+                     "n();setInterval(n,700);</script></body></html>");
+    portalServer.send(200, "text/html; charset=utf-8", seite);
+  });
+
+  portalServer.on("/live.jpg", HTTP_GET, []() {
+    if (!kameraStarten()) {
+      portalServer.send(503, "text/plain; charset=utf-8", "Die Kamera startet nicht.");
+      return;
+    }
+    camera_fb_t *fb = esp_camera_fb_get();
+    if (!fb) {
+      portalServer.send(503, "text/plain; charset=utf-8", "Kein Bild von der Kamera.");
+      return;
+    }
+    portalServer.sendHeader("Cache-Control", "no-store, max-age=0");
+    portalServer.setContentLength(fb->len);
+    portalServer.send(200, "image/jpeg", "");
+    portalServer.sendContent((const char *)fb->buf, fb->len);
+    esp_camera_fb_return(fb);
   });
 
   portalServer.on("/speichern", HTTP_POST, []() {
@@ -1002,12 +1051,43 @@ static void konfigFensterImWlan() {
   Serial.println("Konfigurationsfenster beendet.");
 }
 
+// Im Dauerbetrieb (Kamera-Bewegungssuche) ist die Einrichtungsseite immer
+// unter der WLAN-Adresse erreichbar.
+static void konfigServerDauerbetriebVorbereiten() {
+  WiFi.mode(WIFI_STA);
+  portalRoutenEinrichten();
+  wlanOptionen = wlanOptionenBauen();
+  portalServer.begin();
+  Serial.print("Einrichtungsseite jederzeit unter http://");
+  Serial.println(WiFi.localIP());
+}
+
+static void konfigServerDauerbetriebBedienen() {
+  serielleEinstellungenLesen();
+  portalServer.handleClient();
+  if (neuStarten && (long)(millis() - neuStartenAb) >= 0) {
+    Serial.println("Neu starten ...");
+    delay(100);
+    ESP.restart();
+  }
+}
+
 void setup() {
   bootNummer++;
   Serial.begin(115200);
   delay(200);
   Serial.println();
   Serial.printf("=== Vogelhaus-Kamera startet (Start Nr. %lu) ===\n", (unsigned long)bootNummer);
+
+  // Zwei Sekunden lang auf "VH-KONFIG" ueber das USB-Kabel hoeren, damit man
+  // die Einrichtungsseite auch spaeter noch oeffnen kann (Reset + Knopf).
+  if (!konfigFenster) {
+    unsigned long hoerStart = millis();
+    while (millis() - hoerStart < 2000) {
+      serielleEinstellungenLesen();
+      delay(10);
+    }
+  }
 
   einstellungenLaden();
   Serial.printf("Modus: %u, Intervall: %u Minuten, WLAN: %s\n",

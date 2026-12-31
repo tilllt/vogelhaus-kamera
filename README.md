@@ -69,8 +69,13 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
   `VH-SSID`/`VH-PASS`/`VH-URL`/`VH-KEY`/`VH-MODUS`/`VH-MIN`/`VH-SET`
   speichern, Antwort `VH-OK`). Danach meldet die Kamera ihre WLAN-Adresse
   (`VH-IP`) und bleibt 3 Minuten lang konfigurierbar („Dieses Gerät
-  besuchen“); im normalen Betrieb gibt es keine Webseite auf der WLAN-IP –
-  sie sendet ihr Foto und schläft.
+  besuchen“). Später öffnet der Webflasher-Abschnitt 2c die Konfiguration
+  erneut (Serialbefehl `VH-KONFIG`, beim Start 2 s abgehört; dann wieder
+  3 Minuten offen). Im Modus Kamera-Bewegung läuft die Einrichtungsseite
+  dauerhaft auf der WLAN-IP. Auf der Einrichtungsseite und unter `/live`
+  gibt es ein Live-Bild (`/live.jpg`, alle 0,7 s neu; Kamera startet beim
+  ersten Aufruf). Im Zeit-/PIR-Modus gibt es sonst keine Webseite – die
+  Kamera sendet ihr Foto und schläft.
 - **OTA (Firmware ohne Kabel):** Partitionsschema `min_spiffs` (zwei
   App-Plätze `ota_0`/`ota_1`). Neue Firmware liegt auf der GitHub-Pages-Seite
   (`https://tilllt.github.io/vogelhaus-kamera/firmware/latest.json` +
@@ -91,8 +96,8 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
   (Antwort 201, Datei gespeichert, Galerie zeigt das Bild).
 - Der Sketch (Einrichtungsseite im NVS, OTA, Partitionsschema `min_spiffs`)
   wurde mit `arduino-cli 1.6.1` gegen `esp32:esp32` 4.0.0 für das Board
-  `esp32:esp32:esp32cam` übersetzt (1.271.606 Bytes, 64 % von 1.966.080).
-  Webflasher-Dateien und `latest.json` (Version `2026.12.31-6`, SHA-256)
+  `esp32:esp32:esp32cam` übersetzt (wird mit jedem Build aktualisiert, ca. 64 % von 1.966.080).
+  Webflasher-Dateien und `latest.json` (Version und SHA-256 werden beim Build geschrieben)
   entstehen aus demselben Lauf; `go vet` und `go test ./...` (inkl.
   OTA-Endpunkte: Größe und SHA-256 des Abbilds geprüft) sind grün.
 - Hardware: Ein erster Webflasher-Lauf auf einem echten ESP32-CAM startete

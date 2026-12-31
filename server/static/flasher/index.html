@@ -90,8 +90,10 @@
   <h2>2b. WLAN und Modus im Webflasher wählen</h2>
   <p>Hier kannst du den WLAN-Namen, das Passwort und den Betriebsmodus schon beim Aufspielen einstellen – wie beim
   ESPHome-Webflasher. Die Seite schickt alles nach dem Aufspielen über das USB-Kabel an die Kamera; die Handy-Einrichtung
-  mit <strong>Vogelhaus-Setup</strong> fällt dann weg. Danach erscheint ein Knopf <strong>Dieses Gerät besuchen</strong>
-  für die Einrichtungsseite unter der WLAN-Adresse der Kamera (3 Minuten lang, danach schläft sie wieder).
+  mit <strong>Vogelhaus-Setup</strong> fällt dann weg. Danach erscheinen Knöpfe <strong>Dieses Gerät besuchen</strong>
+  (Einrichtungsseite unter der WLAN-Adresse der Kamera) und <strong>Live-Bild ansehen</strong> (3 Minuten lang, danach
+  schläft sie wieder). Das Live-Bild gibt es auch auf der Einrichtungsseite und im WLAN Vogelhaus-Setup unter
+  <code>http://192.168.4.1/live</code>.
   Klappt nur in Chrome/Edge auf einem Computer.</p>
   <div class="box">
     <label for="wslist">WLANs in der Nähe suchen</label>
@@ -124,10 +126,12 @@
     USB-Anschluss auswählen, WLAN und Modus eintragen und senden. Für „suchen“ muss die Kamera im Einrichtungsmodus
     sein (WLAN Vogelhaus-Setup sichtbar).</p>
     <a id="wvisit" class="visit" target="_blank" rel="noopener" hidden>Dieses Gerät besuchen</a>
+    <a id="wlive" class="visit" target="_blank" rel="noopener" hidden>Live-Bild ansehen</a>
   </div>
   <script>
     var wsStatus = document.getElementById('wstatus');
     var wsVisit = document.getElementById('wvisit');
+    var wsLive = document.getElementById('wlive');
     document.getElementById('wpshow').addEventListener('click', function () {
       var f = document.getElementById('wp');
       if (f.type === 'password') { f.type = 'text'; this.textContent = 'verbergen'; }
@@ -137,7 +141,7 @@
       if (this.value) document.getElementById('ws').value = this.value;
     });
     document.getElementById('wscan').addEventListener('click', async function () {
-      wsVisit.hidden = true;
+      wsVisit.hidden = true; wsLive.hidden = true;
       if (!('serial' in navigator)) { wsStatus.textContent = 'Dieser Browser kann keine serielle Verbindung. Bitte Chrome oder Edge am Computer nehmen.'; return; }
       var port;
       try {
@@ -184,7 +188,7 @@
       }
     });
     document.getElementById('wbtn').addEventListener('click', async function () {
-      wsVisit.hidden = true;
+      wsVisit.hidden = true; wsLive.hidden = true;
       var ssid = document.getElementById('ws').value;
       var pass = document.getElementById('wp').value;
       var url = document.getElementById('wu').value.trim();
@@ -234,6 +238,8 @@
             wsVisit.href = 'http://' + ip + '/';
             wsVisit.textContent = 'Dieses Gerät besuchen (http://' + ip + '/)';
             wsVisit.hidden = false;
+            wsLive.href = 'http://' + ip + '/live';
+            wsLive.hidden = false;
           } else {
             wsStatus.textContent = 'Gespeichert! Die Kamera startet neu und verbindet sich mit dem WLAN (Adresse wurde nicht gemeldet – WLAN oder 2,4 GHz prüfen).';
           }
@@ -245,6 +251,87 @@
       } catch (e) {
         wsStatus.textContent = 'Das hat nicht geklappt: ' + (e && e.message ? e.message : e) + ' (Läuft das Aufspiel-Fenster noch? Dann erst schließen.)';
         try { if (port) await port.close(); } catch (e2) {}
+      }
+    });
+  </script>
+
+  <h2>2c. Einstellungen später ändern</h2>
+  <p>Du musst nie neu aufspielen, um etwas zu ändern. Drück den Knopf und starte die Kamera kurz neu
+  (Reset-Taste oder kurz vom Strom trennen) – dann öffnet sie ihre Einrichtungsseite (mit <strong>Live-Bild</strong>)
+  für 3 Minuten unter ihrer WLAN-Adresse. Läuft die Kamera im Modus <strong>Bewegungserkennung per Kamera</strong>, ist die Seite sowieso
+  dauerhaft unter ihrer Adresse erreichbar.</p>
+  <div class="box">
+    <button type="button" class="wsend" id="wcfg">Einstellungen öffnen (Kamera neu starten)</button>
+    <p id="cstatus" class="klein">Ablauf: Knopf drücken, im Fenster den USB-Anschluss wählen, dann die Kamera neu starten.
+    Die Seite meldet, sobald die Kamera wieder da ist.</p>
+    <a id="cvisit" class="visit" target="_blank" rel="noopener" hidden>Dieses Gerät besuchen</a>
+    <a id="clive" class="visit" target="_blank" rel="noopener" hidden>Live-Bild ansehen</a>
+  </div>
+  <script>
+    document.getElementById('wcfg').addEventListener('click', async function () {
+      var st = document.getElementById('cstatus');
+      var cv = document.getElementById('cvisit');
+      var cl = document.getElementById('clive');
+      cv.hidden = true; cl.hidden = true;
+      if (!('serial' in navigator)) { st.textContent = 'Dieser Browser kann keine serielle Verbindung. Bitte Chrome oder Edge am Computer nehmen.'; return; }
+      var port, timer = null, writer = null;
+      try {
+        st.textContent = 'USB-Anschluss auswählen ...';
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        writer = port.writable.getWriter();
+        var enc = new TextEncoder();
+        var aufhoeren = false, schreibt = false;
+        st.textContent = 'Jetzt die Kamera neu starten (Reset drücken oder kurz vom Strom trennen) ...';
+        timer = setInterval(async function () {
+          if (aufhoeren || schreibt) return;
+          schreibt = true;
+          try { await writer.write(enc.encode('VH-KONFIG\n')); } catch (e) {}
+          schreibt = false;
+        }, 350);
+        var reader = port.readable.getReader();
+        var dec = new TextDecoder();
+        var antwort = '', lauf = true, ip = '', bestaetigt = false;
+        var lesen = (async function () {
+          while (lauf) {
+            var r = await reader.read();
+            if (r.done) break;
+            antwort += dec.decode(r.value, { stream: true });
+            if (!bestaetigt && antwort.indexOf('VH-KONFIG-OK') >= 0) {
+              bestaetigt = true;
+              aufhoeren = true;
+              clearInterval(timer);
+            }
+            if (bestaetigt) {
+              var m = antwort.match(/VH-IP ([0-9.]+)/);
+              if (m) { ip = m[1]; lauf = false; break; }
+            }
+          }
+        })();
+        await Promise.race([lesen, new Promise(function (res) { setTimeout(function () { lauf = false; aufhoeren = true; res(); }, 30000); })]);
+        aufhoeren = true;
+        if (timer) clearInterval(timer);
+        try { writer.releaseLock(); } catch (e) {}
+        reader.cancel().catch(function () {});
+        try { reader.releaseLock(); } catch (e) {}
+        await port.close();
+        if (ip) {
+          st.textContent = 'Die Kamera ist für 3 Minuten unter http://' + ip + '/ erreichbar. Danach macht sie ganz normal weiter.';
+          cv.href = 'http://' + ip + '/';
+          cv.textContent = 'Dieses Gerät besuchen (http://' + ip + '/)';
+          cv.hidden = false;
+          cl.href = 'http://' + ip + '/live';
+          cl.hidden = false;
+        } else if (bestaetigt) {
+          st.textContent = 'Die Kamera hat den Auftrag bekommen, aber keine WLAN-Adresse gemeldet. Klappt das WLAN noch? Sonst öffnet sie das WLAN Vogelhaus-Setup.';
+        } else {
+          st.textContent = 'Keine Antwort. Wurde die Kamera innerhalb der 30 Sekunden neu gestartet und ist die Firmware aktuell?';
+        }
+      } catch (e) {
+        if (timer) clearInterval(timer);
+        try { if (writer) writer.releaseLock(); } catch (e2) {}
+        try { if (port) await port.close(); } catch (e3) {}
+        st.textContent = 'Das hat nicht geklappt: ' + (e && e.message ? e.message : e);
       }
     });
   </script>

@@ -111,9 +111,21 @@ Dazu eine Brücke von **IO0** nach **GND** legen (IO0 ist einer der Anschlusspin
 
 **Von allein:** Sobald die Kamera im WLAN ist, fragt sie nach der neuesten Version. Die Firmware liegt auf der GitHub-Seite des Projekts (`https://tilllt.github.io/vogelhaus-kamera/firmware/latest.json`); klappt das nicht, fragt sie deinen Server (`https://<dein-server>/firmware/latest.json`). Ist dort eine andere Version als die eigene, lädt sie die neue Firmware (`vogelhaus.bin`), rechnet eine Prüfsumme nach (SHA-256 – das ist wie ein Fingerabdruck der Datei) und speichert sie in den zweiten Firmware-Platz. Erst wenn Größe und Prüfsumme genau passen, startet sie mit der neuen Firmware neu. Stimmt etwas nicht (WLAN weg, Datei kaputt), bleibt die alte Firmware einfach in Betrieb. Im Dauerbetrieb (Kamera-Bewegungssuche) schaut sie alle 6 Stunden nach.
 
-**Von Hand:** Öffne das WLAN **Vogelhaus-Setup** und die Seite `http://192.168.4.1`. Unten steht „Neue Firmware (OTA)“ mit der aktuellen Version. Dort eine Firmware-Datei (`.bin`) auswählen und **Firmware hochladen und neu starten** drücken.
+**Von Hand:** Öffne die Einrichtungsseite (Abschnitt 2f: im WLAN **Vogelhaus-Setup** unter `http://192.168.4.1`, im 3-Minuten-Fenster unter der WLAN-Adresse der Kamera oder im Dauerbetrieb). Unten steht „Neue Firmware (OTA)“ mit der aktuellen Version. Dort eine Firmware-Datei (`.bin`) auswählen und **Firmware hochladen und neu starten** drücken.
 
 **Gut zu wissen:** Die Prüfsumme schützt vor halb geladenen oder vertauschten Dateien. Neue Firmware kommt aus dem Projekt (GitHub-Seite) oder von deinem eigenen Server. Auf der Einrichtungsseite steht die Versionsnummer, damit du siehst, was gerade läuft.
+
+## 2f. Extra: Einstellungen später noch ändern
+
+Du musst die Kamera nie neu aufspielen, um WLAN, Server-Adresse, Modus (Zeitauslöser, Bewegungsmelder, Bewegungserkennung per Kamera) oder Minuten zu ändern. Es gibt drei Wege:
+
+1. **Gleich nach dem Einrichten:** Nach dem Senden im Webflasher (Abschnitt 2b) ist die Kamera 3 Minuten lang unter ihrer WLAN-Adresse erreichbar – der grüne Knopf **Dieses Gerät besuchen** öffnet die Einrichtungsseite.
+2. **Später mit USB in der Nähe:** Auf der Webflasher-Seite im Abschnitt **2c. Einstellungen später ändern** den Knopf **Einstellungen öffnen (Kamera neu starten)** drücken und die Kamera dann kurz neu starten (Reset oder kurz vom Strom). Die Kamera hört beim Start zwei Sekunden lang auf den Befehl, öffnet wieder ihre Seite für 3 Minuten und die Webflasher-Seite zeigt den Knopf **Dieses Gerät besuchen**.
+3. **Im Modus Bewegungserkennung per Kamera:** Da die Kamera dort wach bleibt, ist die Einrichtungsseite (mit Live-Bild) dauerhaft unter ihrer WLAN-Adresse erreichbar (die Adresse steht im Log beim Start oder in deinem Router).
+
+**Live-Bild beim Einrichten:** Auf der Einrichtungsseite steht oben der grüne Knopf **Live-Bild ansehen** (Adresse `/live`). Dort siehst du, was die Kamera gerade sieht – das Bild wird mehrmals pro Sekunde neu geladen. Das klappt auch schon im Einrichtungs-WLAN **Vogelhaus-Setup** unter `http://192.168.4.1/live`, ohne dass WLAN oder Server stimmen müssen. Beim ersten Aufruf braucht die Kamera ein paar Sekunden zum Starten.
+
+**Achtung:** Im Modus Zeitauslöser und Bewegungsmelder schläft die Kamera zwischen den Fotos. Dann ist sie nur in den 3 Minuten nach dem Öffnen erreichbar – das ist Absicht, damit der Akku lange hält. Klappt das WLAN gar nicht mehr (neuer Router, neues Passwort), öffnet die Kamera von selbst wieder **Vogelhaus-Setup** unter `http://192.168.4.1`; dort stehen die bisherigen Werte schon drin.
 
 ## 3. Was du brauchst
 
