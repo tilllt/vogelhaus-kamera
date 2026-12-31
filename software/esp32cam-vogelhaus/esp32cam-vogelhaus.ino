@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-3"
+#define FIRMWARE_VERSION "2026.12.31-4"
 
 // Wo die Kamera neue Firmware sucht. Standard: die GitHub-Pages-Seite des
 // Projekts. (In config.h kann man OTA_ADRESSE auf etwas anderes setzen.)
@@ -148,20 +148,75 @@ static void einstellungenLaden() {
   if (einst.empfaenger == F("http://192.168.1.23:8000")) einst.empfaenger = "";
 }
 
-static void einstellungenSpeichern() {
+static bool einstellungenSpeichern() {
   Preferences p;
   if (!p.begin("vogelhaus", false)) {
     Serial.println("Speicher nicht erreichbar.");
-    return;
+    return false;
   }
-  p.putString("ssid", einst.wlanName);
-  p.putString("pass", einst.wlanPasswort);
-  p.putString("url", einst.empfaenger);
-  p.putString("haus", einst.haus);
-  p.putString("key", einst.schluessel);
-  p.putUChar("modus", einst.modus);
-  p.putUShort("min", einst.intervall);
+  bool ok = true;
+  ok = ok && p.putString("ssid", einst.wlanName) > 0;
+  ok = ok && p.putString("pass", einst.wlanPasswort) > 0;
+  ok = ok && p.putString("url", einst.empfaenger) > 0;
+  ok = ok && p.putString("haus", einst.haus) > 0;
+  ok = ok && p.putString("key", einst.schluessel) > 0;
+  ok = ok && p.putUChar("modus", einst.modus) > 0;
+  ok = ok && p.putUShort("min", einst.intervall) > 0;
   p.end();
+  return ok;
+}
+
+// --- Erstes WLAN direkt beim Aufspielen mitgeben (ueber die serielle Leitung) ---
+// Die Webflasher-Seite schickt nach dem Aufspielen einfache Textzeilen:
+//   VH-SSID <name>
+//   VH-PASS <passwort>
+//   VH-URL  <server-adresse>
+//   VH-SET
+// Daraufhin speichert die Kamera die Einstellungen und antwortet "VH-OK",
+// bevor sie neu startet. Das funktioniert nur ueber das USB-Kabel.
+static String serPuffer;
+static String serSsid, serPass, serUrl;
+static bool serPassGesetzt = false;
+
+static void serielleEinstellungenLesen() {
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\r') continue;
+    if (c != '\n') {
+      if (serPuffer.length() < 200) serPuffer += c;
+      continue;
+    }
+    String zeile = serPuffer;
+    serPuffer = "";
+    if (zeile.startsWith("VH-SSID ")) {
+      serSsid = zeile.substring(8);
+    } else if (zeile.startsWith("VH-PASS ")) {
+      serPass = zeile.substring(8);
+      serPassGesetzt = true;
+    } else if (zeile.startsWith("VH-URL ")) {
+      serUrl = zeile.substring(7);
+      serUrl.trim();
+      while (serUrl.endsWith("/")) serUrl.remove(serUrl.length() - 1);
+    } else if (zeile == "VH-SET") {
+      if (serSsid.length() == 0 || serUrl.length() == 0 ||
+          (!serUrl.startsWith("http://") && !serUrl.startsWith("https://"))) {
+        Serial.println("VH-ERR");
+        continue;
+      }
+      einst.wlanName = serSsid;
+      if (serPassGesetzt) einst.wlanPasswort = serPass;
+      einst.empfaenger = serUrl;
+      if (einst.haus.length() == 0) einst.haus = String(VOGELHAUS_NAME);
+      if (!einstellungenSpeichern()) {
+        Serial.println("VH-ERR");
+        continue;
+      }
+      Serial.println("VH-OK");
+      Serial.flush();
+      delay(500);
+      ESP.restart();
+    }
+  }
 }
 
 // --- Bewegungssuche mit der Kamera (Modus 2) ---
@@ -275,6 +330,7 @@ bool wlanVerbinden() {
 
   unsigned long start = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - start < 20000) {
+    serielleEinstellungenLesen();
     delay(250);
     Serial.print(".");
   }
@@ -610,6 +666,7 @@ static void kameraBewegungBetrieb() {
 static WebServer portalServer(80);
 static DNSServer portalDns;
 static String wlanOptionen;
+static bool ssidInListe = false;
 static bool neuStarten = false;
 static unsigned long neuStartenAb = 0;
 
@@ -643,7 +700,14 @@ static String konfigSeite(const String &meldung, bool gut) {
          "button{margin-top:24px;width:100%;font-size:1.25rem;font-weight:700;padding:15px;border:none;border-radius:10px;background:#1f6feb;color:#fff}"
          ".meldung{background:#3a1d1d;border:2px solid #7a3030;border-radius:10px;padding:10px 14px;margin:12px 0}"
          ".gut{background:#16281c;border-color:#2c5a3a}.klein{color:#9fb2c1;font-size:.95rem;margin:4px 0 0}"
+         "button.auge{width:auto;margin-top:8px;padding:9px 14px;font-size:1rem;font-weight:600;background:#24303b;color:#eef4f8}"
          "</style></head><body><main><h1>Vogelhaus-Kamera einrichten</h1>");
+  if (einst.wlanName.length() > 0) {
+    s += F("<p class=\"meldung\">Mit dem gespeicherten WLAN &quot;");
+    s += htmlSicher(einst.wlanName);
+    s += F("&quot; hat die Verbindung nicht geklappt. Bitte WLAN-Name und Passwort pr&uuml;fen "
+           "(2,4 GHz) und neu speichern. Die bisherigen Einstellungen sind noch gespeichert.</p>");
+  }
   if (meldung.length()) {
     s += gut ? F("<p class=\"meldung gut\">") : F("<p class=\"meldung\">");
     s += htmlSicher(meldung);
@@ -656,9 +720,12 @@ static String konfigSeite(const String &meldung, bool gut) {
          "<select id=\"ssid\" name=\"ssid\"><option value=\"\">- bitte ausw&auml;hlen -</option>");
   s += wlanOptionen;
   s += F("</select><label for=\"ssid_neu\">... oder WLAN-Name von Hand (falls er oben fehlt)</label>"
-         "<input id=\"ssid_neu\" name=\"ssid_neu\" maxlength=\"32\" value=\"\">"
+         "<input id=\"ssid_neu\" name=\"ssid_neu\" maxlength=\"32\" value=\"");
+  if (!ssidInListe && einst.wlanName.length() > 0) s += htmlSicher(einst.wlanName);
+  s += F("\">"
          "<label for=\"pass\">WLAN-Passwort (leer lassen = bisheriges Passwort bleibt)</label>"
          "<input id=\"pass\" name=\"pass\" type=\"password\" maxlength=\"64\" value=\"\" autocomplete=\"off\">"
+         "<button type=\"button\" class=\"auge\" id=\"pwdKnopf\" onclick=\"pwdZeigen()\">Passwort anzeigen</button>"
          "<label for=\"url\">Server-Adresse</label>"
          "<input id=\"url\" name=\"url\" maxlength=\"120\" placeholder=\"http://192.168.1.23:8000\" value=\"");
   s += htmlSicher(einst.empfaenger);
@@ -690,19 +757,27 @@ static String konfigSeite(const String &meldung, bool gut) {
          "<form method=\"post\" action=\"/ota\" enctype=\"multipart/form-data\">"
          "<input type=\"file\" name=\"firmware\" accept=\".bin\" required>"
          "<button type=\"submit\">Firmware hochladen und neu starten</button></form>"
+         "<script>"
+         "function pwdZeigen(){var f=document.getElementById('pass'),b=document.getElementById('pwdKnopf');"
+         "if(f.type==='password'){f.type='text';b.textContent='Passwort verstecken';}"
+         "else{f.type='password';b.textContent='Passwort anzeigen';}}"
+         "</script>"
          "</main></body></html>");
   return s;
 }
 
 static String wlanOptionenBauen() {
   String opt;
+  ssidInListe = false;
   int n = WiFi.scanNetworks();
   for (int i = 0; i < n && i < 20; i++) {
     String name = WiFi.SSID(i);
     if (name.length() == 0) continue;
+    bool passt = (einst.wlanName.length() > 0 && name == einst.wlanName);
+    if (passt) ssidInListe = true;
     opt += F("<option value=\"");
     opt += htmlSicher(name);
-    opt += F("\">");
+    opt += passt ? F("\" selected>") : F("\">");
     opt += htmlSicher(name);
     opt += " (";
     opt += String(WiFi.RSSI(i));
@@ -731,10 +806,10 @@ static void konfigurationsPortal() {
   });
 
   portalServer.on("/speichern", HTTP_POST, []() {
-    String ssid = portalServer.arg("ssid_neu");
+    String ssid = portalServer.arg("ssid");
     ssid.trim();
     if (ssid.length() == 0) {
-      ssid = portalServer.arg("ssid");
+      ssid = portalServer.arg("ssid_neu");
       ssid.trim();
     }
     String url = portalServer.arg("url");
@@ -767,7 +842,13 @@ static void konfigurationsPortal() {
     if (min > 1440) min = 1440;
     einst.intervall = (uint16_t)min;
 
-    einstellungenSpeichern();
+    if (!einstellungenSpeichern()) {
+      portalServer.send(200, "text/html; charset=utf-8",
+                        konfigSeite("Speichern hat nicht geklappt (Speicher voll oder defekt). Bitte noch einmal versuchen.", false));
+      return;
+    }
+    Serial.printf("Einstellungen gespeichert: WLAN=\"%s\", Server=%s, Modus=%u, Minuten=%u\n",
+                  einst.wlanName.c_str(), einst.empfaenger.c_str(), einst.modus, einst.intervall);
     portalServer.send(200, "text/html; charset=utf-8",
                       konfigSeite("Gespeichert! Die Kamera startet jetzt neu ...", true));
     neuStartenAb = millis() + 1500;
@@ -825,6 +906,7 @@ static void konfigurationsPortal() {
   portalServer.begin();
 
   while (true) {
+    serielleEinstellungenLesen();
     portalDns.processNextRequest();
     portalServer.handleClient();
     if (neuStarten && (long)(millis() - neuStartenAb) >= 0) {

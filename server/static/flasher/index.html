@@ -32,6 +32,14 @@
   }
   .klein { color: #9fb2c1; font-size: 0.95rem; }
   .pin { display: inline-block; background: #101820; border: 1px solid #2a3844; border-radius: 6px; padding: 1px 7px; font-family: ui-monospace, monospace; }
+  label { display: block; margin: 12px 0 5px; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.05rem; padding: 10px 12px; border-radius: 10px;
+          border: 2px solid #2a3844; background: #101820; color: #eef4f8; }
+  .pwrow { display: flex; gap: 8px; }
+  .pwrow input { flex: 1 1 auto; }
+  button.zweit { font: inherit; padding: 10px 14px; border-radius: 10px; border: none; background: #24303b; color: #eef4f8; cursor: pointer; white-space: nowrap; }
+  button.wsend { margin-top: 16px; width: 100%; font: inherit; font-size: 1.15rem; font-weight: 700; padding: 12px; border: none; border-radius: 10px; background: #1f6feb; color: #fff; cursor: pointer; }
+  #wstatus { min-height: 1.4em; margin-top: 10px; }
 </style>
 <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js"></script>
 </head>
@@ -78,12 +86,84 @@
     Fehlt er dort, fehlt dem Computer der Treiber des Adapter-Chips (beim ESP32-CAM-MB oft CH340).</p>
   </div>
 
+  <h2>2b. Optional: WLAN gleich hier mitgeben</h2>
+  <p>Du kannst den WLAN-Namen und das Passwort schon hier eintragen. Dann schickt die Seite sie nach dem Aufspielen
+  über das USB-Kabel an die Kamera – die Handy-Einrichtung mit <strong>Vogelhaus-Setup</strong> fällt dann weg.
+  Das klappt nur in Chrome/Edge auf einem Computer.</p>
+  <div class="box">
+    <label for="ws">WLAN-Name (2,4 GHz!)</label>
+    <input id="ws" maxlength="32" autocomplete="off" spellcheck="false">
+    <label for="wp">WLAN-Passwort</label>
+    <div class="pwrow">
+      <input id="wp" type="password" maxlength="64" autocomplete="off">
+      <button type="button" class="zweit" id="wpshow">anzeigen</button>
+    </div>
+    <label for="wu">Server-Adresse</label>
+    <input id="wu" maxlength="120" value="https://vogelhaus.n0ne.de" spellcheck="false">
+    <button type="button" class="wsend" id="wbtn">WLAN an die Kamera senden</button>
+    <p id="wstatus" class="klein">So geht’s: Firmware aufspielen (Schritt 2), das Aufspiel-Fenster schließen, <span class="pin">IO0–GND</span>
+    entfernen und die Kamera neu starten. Dann oben eintragen und den Knopf drücken – im Fenster den USB-Anschluss auswählen.</p>
+  </div>
+  <script>
+    document.getElementById('wpshow').addEventListener('click', function () {
+      var f = document.getElementById('wp');
+      if (f.type === 'password') { f.type = 'text'; this.textContent = 'verbergen'; }
+      else { f.type = 'password'; this.textContent = 'anzeigen'; }
+    });
+    document.getElementById('wbtn').addEventListener('click', async function () {
+      var st = document.getElementById('wstatus');
+      var ssid = document.getElementById('ws').value;
+      var pass = document.getElementById('wp').value;
+      var url = document.getElementById('wu').value.trim();
+      if (!ssid) { st.textContent = 'Bitte den WLAN-Namen eintragen.'; return; }
+      if (!/^https?:\/\//.test(url)) { st.textContent = 'Die Server-Adresse muss mit http:// oder https:// anfangen.'; return; }
+      if (!('serial' in navigator)) { st.textContent = 'Dieser Browser kann keine serielle Verbindung. Bitte Chrome oder Edge am Computer nehmen.'; return; }
+      var port;
+      try {
+        st.textContent = 'USB-Anschluss auswählen ...';
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        var writer = port.writable.getWriter();
+        await writer.write(new TextEncoder().encode('VH-SSID ' + ssid + '\nVH-PASS ' + pass + '\nVH-URL ' + url + '\nVH-SET\n'));
+        writer.releaseLock();
+        st.textContent = 'Warte auf Antwort der Kamera ...';
+        var reader = port.readable.getReader();
+        var dec = new TextDecoder();
+        var antwort = '', lauf = true, gefunden = '';
+        var lesen = (async function () {
+          while (lauf) {
+            var r = await reader.read();
+            if (r.done) break;
+            antwort += dec.decode(r.value, { stream: true });
+            if (antwort.indexOf('VH-OK') >= 0) { gefunden = 'ok'; lauf = false; break; }
+            if (antwort.indexOf('VH-ERR') >= 0) { gefunden = 'err'; lauf = false; break; }
+          }
+        })();
+        await Promise.race([lesen, new Promise(function (res) { setTimeout(function () { lauf = false; res(); }, 12000); })]);
+        reader.cancel().catch(function () {});
+        try { reader.releaseLock(); } catch (e) {}
+        if (gefunden === 'ok') {
+          st.textContent = 'Gespeichert! Die Kamera startet neu und verbindet sich mit dem WLAN.';
+        } else if (gefunden === 'err') {
+          st.textContent = 'Die Kamera hat die Eingaben nicht angenommen. Bitte WLAN-Name, Passwort und Server-Adresse prüfen.';
+        } else {
+          st.textContent = 'Keine Antwort von der Kamera. Läuft die neue Firmware, ist die IO0-Brücke entfernt und die Kamera neu gestartet?';
+        }
+        await port.close();
+      } catch (e) {
+        st.textContent = 'Das hat nicht geklappt: ' + (e && e.message ? e.message : e) +
+          ' (Läuft das Aufspiel-Fenster noch? Dann erst schließen.)';
+        try { if (port) await port.close(); } catch (e2) {}
+      }
+    });
+  </script>
+
   <h2>3. Fertig einrichten (WLAN-Seite)</h2>
   <p>Das Programm enthält schon die Einrichtungsseite. Nach dem Aufspielen:</p>
   <ol>
     <li>Die Brücke <span class="pin">IO0–GND</span> entfernen und den ESP32-CAM neu starten (Reset drücken oder kurz vom Strom nehmen).</li>
     <li>Mit Handy oder Computer das WLAN <strong>Vogelhaus-Setup</strong> suchen und verbinden (es ist offen, ohne Passwort).</li>
-    <li>Im Browser <code>http://192.168.4.1</code> öffnen – dort ist die Einrichtungsseite: WLAN aus der Liste wählen, Passwort, Server-Adresse, Name vom Vogelhaus, Auslöser (Zeit / Bewegungsmelder / Kamera) eintragen und speichern.</li>
+    <li>Im Browser <code>http://192.168.4.1</code> öffnen – dort ist die Einrichtungsseite: WLAN aus der Liste wählen, Passwort, Server-Adresse, Name vom Vogelhaus, Auslöser (Zeit / Bewegungsmelder / Kamera) eintragen und speichern. Mit dem Knopf <strong>Passwort anzeigen</strong> unter dem Passwortfeld kannst du prüfen, was du getippt hast.</li>
     <li>Die Kamera startet neu, verbindet sich mit deinem WLAN und macht ein Testfoto. Ab jetzt erscheint es in der Galerie.</li>
   </ol>
   <p class="klein">Klappt das WLAN später nicht (anderer Router, neues Passwort), macht die Kamera beim nächsten Start wieder das WLAN <strong>Vogelhaus-Setup</strong> auf – du musst sie nie neu aufspielen.</p>
