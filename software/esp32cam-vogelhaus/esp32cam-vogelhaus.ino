@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-12"
+#define FIRMWARE_VERSION "2026.12.31-13"
 // Version der seriellen Einstellungs-Schnittstelle; der Webflasher fragt sie
 // vor dem Senden mit "VH-INFO" ab und verweigert das Senden bei zu alter Firmware.
 #define VH_PROTOKOLL 2
@@ -132,28 +132,31 @@ static void einstellungenLaden() {
   einst.modus = standardModus();
   einst.intervall = standardIntervall();
 
+  // Die Beispielwerte aus config.h.example sind Platzhalter, keine echte
+  // Einrichtung. Das muss VOR dem NVS-Lesen passieren und darf nicht durch
+  // ein fruehes return uebersprungen werden: nach einem frischen Flash gibt
+  // es den NVS-Bereich "vogelhaus" noch nicht, p.begin(..., true) liefert
+  // dann false. Frueher blieb dadurch "DEIN_WLAN_NAME" stehen und die Kamera
+  // versuchte vergeblich, sich mit diesem Platzhalter zu verbinden.
+  if (einst.wlanName == F("DEIN_WLAN_NAME")) einst.wlanName = "";
+  if (einst.wlanPasswort == F("DEIN_WLAN_PASSWORT")) einst.wlanPasswort = "";
+  if (einst.empfaenger == F("http://192.168.1.23:8000")) einst.empfaenger = "";
+
   Preferences p;
-  if (!p.begin("vogelhaus", true)) return;
-  if (p.isKey("ssid")) einst.wlanName = p.getString("ssid", einst.wlanName);
-  if (p.isKey("pass")) einst.wlanPasswort = p.getString("pass", einst.wlanPasswort);
-  if (p.isKey("url")) einst.empfaenger = p.getString("url", einst.empfaenger);
-  if (p.isKey("haus")) einst.haus = p.getString("haus", einst.haus);
-  if (p.isKey("key")) einst.schluessel = p.getString("key", einst.schluessel);
-  if (p.isKey("modus")) einst.modus = p.getUChar("modus", einst.modus);
-  if (p.isKey("min")) einst.intervall = p.getUShort("min", einst.intervall);
-  p.end();
+  if (p.begin("vogelhaus", true)) {
+    if (p.isKey("ssid")) einst.wlanName = p.getString("ssid", einst.wlanName);
+    if (p.isKey("pass")) einst.wlanPasswort = p.getString("pass", einst.wlanPasswort);
+    if (p.isKey("url")) einst.empfaenger = p.getString("url", einst.empfaenger);
+    if (p.isKey("haus")) einst.haus = p.getString("haus", einst.haus);
+    if (p.isKey("key")) einst.schluessel = p.getString("key", einst.schluessel);
+    if (p.isKey("modus")) einst.modus = p.getUChar("modus", einst.modus);
+    if (p.isKey("min")) einst.intervall = p.getUShort("min", einst.intervall);
+    p.end();
+  }
 
   if (einst.modus > 2) einst.modus = 0;
   if (einst.intervall > 1440) einst.intervall = 1440;
   while (einst.empfaenger.endsWith("/")) einst.empfaenger.remove(einst.empfaenger.length() - 1);
-
-  // Die Beispielwerte aus config.h.example sind Platzhalter, keine echte
-  // Einrichtung. Wer sie unveraendert im Abbild hat (z. B. beim Webflasher),
-  // landet deshalb wie beim allerersten Start im Einrichtungs-WLAN, statt
-  // vergeblich ein WLAN namens "DEIN_WLAN_NAME" zu suchen.
-  if (einst.wlanName == F("DEIN_WLAN_NAME")) einst.wlanName = "";
-  if (einst.wlanPasswort == F("DEIN_WLAN_PASSWORT")) einst.wlanPasswort = "";
-  if (einst.empfaenger == F("http://192.168.1.23:8000")) einst.empfaenger = "";
 }
 
 static bool einstellungenSpeichern() {

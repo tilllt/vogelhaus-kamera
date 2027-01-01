@@ -209,7 +209,7 @@
         try { await port.open({ baudRate: 115200 }); return; }
         catch (e) { letzterFehler = e; if (port.readable && port.writable) return; await schlaf(250); }
       }
-      throw letzterFehler || new Error('USB-Anschluss ließ sich nicht öffnen');
+      throw letzterFehler || new Error('USB-Anschluss ließ sich nicht öffnen (evtl. noch von einem anderen Fenster belegt)');
     }
     async function portSchliessen(port) {
       if (!port) return;
@@ -232,8 +232,17 @@
       var antwort = '', ok = false, err = false, ip = '', version = '', protokoll = 0, zuAlt = false, stop = false;
       var writer = null, reader = null;
       try {
-        writer = port.writable.getWriter();
-        reader = port.readable.getReader();
+        // Der Anschluss kann direkt nach dem Aufspiel-Fenster noch kurz
+        // gesperrt sein: ein paar Mal versuchen, bevor wir aufgeben.
+        for (var versuch = 0; versuch < 12 && !(writer && reader); versuch++) {
+          try { writer = port.writable.getWriter(); } catch (e) { writer = null; }
+          if (writer) {
+            try { reader = port.readable.getReader(); }
+            catch (e) { reader = null; try { writer.releaseLock(); } catch (e2) {} writer = null; }
+          }
+          if (!(writer && reader)) await schlaf(250);
+        }
+        if (!(writer && reader)) return { belegt: true };
         (async function () {
           try {
             while (!stop) {
@@ -289,6 +298,7 @@
 
     function erfolgAnzeigen(ip) {
       autoErfolg = true;
+      flashGestartet = false;
       if (ip) {
         statusText('Gespeichert! Die Kamera ist jetzt für 3 Minuten unter http://' + ip + '/ erreichbar.');
         dialogTextSetzen('Gespeichert! Die Kamera ist unter http://' + ip + '/ erreichbar. Fenster schließen und „Dieses Gerät besuchen“ auf der Seite drücken.');
@@ -322,6 +332,8 @@
           erfolgAnzeigen(r.ip);
         } else if (r.err) {
           statusText('Die Kamera hat die Eingaben nicht angenommen. Bitte WLAN-Name, Passwort und Server-Adresse prüfen.');
+        } else if (r.belegt) {
+          statusText('Der USB-Anschluss ist noch belegt. Bitte ein anderes Aufspiel-/Scan-Fenster schließen und den Hauptknopf erneut drücken.');
         } else {
           statusText('Keine Antwort von der Kamera. Bitte prüfen: Kamera neu gestartet? IO0–GND entfernt? Firmware aktuell?');
         }
@@ -358,6 +370,9 @@
         } else if (r.err) {
           statusText('Die Kamera hat die Eingaben nicht angenommen. Bitte WLAN-Name, Passwort und Server-Adresse prüfen.');
           dialogTextSetzen('Firmware ist drauf, aber die WLAN-Angaben wurden nicht angenommen. Bitte prüfen und auf der Seite den Hauptknopf („Nur Einstellungen senden“) nutzen.');
+        } else if (r.belegt) {
+          statusText('Der USB-Anschluss war noch belegt. Bitte das Aufspiel-Fenster schließen und den Hauptknopf im Modus „Nur Einstellungen senden“ drücken.');
+          dialogTextSetzen('Firmware ist drauf. Bitte Fenster schließen, IO0–GND entfernen, Kamera neu starten und den Hauptknopf auf der Seite drücken.');
         } else {
           statusText('Keine Antwort von der Kamera. Bitte IO0–GND entfernen, die Kamera neu starten und den Hauptknopf im Modus „Nur Einstellungen senden“ drücken.');
           dialogTextSetzen('Firmware ist drauf. Bitte IO0–GND entfernen, Kamera neu starten und auf der Seite den Hauptknopf drücken.');
@@ -394,16 +409,16 @@
           }, { once: true });
         }
         var text = (d.shadowRoot && d.shadowRoot.textContent) || '';
-        if (!/Installation complete!/.test(text)) return;
+        if (!/(Installation complete|Installation abgeschlossen|Fertig)/i.test(text)) return;
         clearInterval(installPruefer); installPruefer = null;
         if (!flashGestartet || autoErfolg) return;
         var f = formularLesen();
         if (!f.zeilen) {
           statusText('Firmware fertig aufgespielt. Keine WLAN-Angaben eingetragen – richte die Kamera über Vogelhaus-Setup ein (Schritt 4) oder trag Angaben ein und schalte auf „Nur Einstellungen senden“.');
           dialogTextSetzen('Firmware ist drauf! Keine WLAN-Angaben eingetragen – Einrichtung über Vogelhaus-Setup oder Angaben auf der Seite eintragen.');
+          flashGestartet = false;
           return;
         }
-        flashGestartet = false;
         starteAutoUebertragung(f.zeilen);
       }, 500);
     }
