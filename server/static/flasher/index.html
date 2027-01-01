@@ -362,16 +362,21 @@
         try { await port.close(); } catch (e) {}
         port = null;
         if (ok) {
+          autoErfolg = true;
           if (ip) {
             wsStatus.textContent = 'Gespeichert! Die Kamera ist jetzt für 3 Minuten unter http://' + ip + '/ erreichbar und verbindet sich mit dem WLAN.';
+            dialogTextSetzen(wsStatus.textContent + ' Danach Fenster schließen.');
             autoButtonsZeigen(ip);
           } else {
             wsStatus.textContent = 'Gespeichert! Die Kamera verbindet sich mit dem WLAN (Adresse wurde nicht gemeldet – WLAN/2,4 GHz prüfen oder „Dieses Gerät besuchen“ versuchen).';
+            dialogTextSetzen(wsStatus.textContent);
           }
         } else if (err) {
           wsStatus.textContent = 'Die Kamera hat die Eingaben nicht angenommen. Bitte WLAN-Name, Passwort und Server-Adresse prüfen und unten manuell senden.';
+          dialogTextSetzen('Firmware ist drauf, aber die Kamera hat die WLAN-Angaben nicht angenommen. Bitte prüfen und unten manuell senden.');
         } else {
           wsStatus.textContent = 'Keine Antwort von der Kamera. Bitte IO0–GND entfernen, die Kamera neu starten und unten „Eingaben an die Kamera senden“ drücken.';
+          dialogTextSetzen('Firmware ist drauf. Bitte IO0–GND entfernen, Kamera neu starten und unten „Eingaben an die Kamera senden“ drücken.');
         }
       } catch (e) {
         wsStatus.textContent = 'Automatische Übertragung nicht möglich (' + (e && e.message ? e.message : e) + '). Bitte Kamera neu starten und unten „Eingaben an die Kamera senden“ drücken.';
@@ -385,21 +390,70 @@
       }
     }
 
-    document.getElementById('install').addEventListener('state-changed', function (ev) {
-      var st = ev.detail && ev.detail.state;
-      if (st !== 'finished' || autoLaeuft) return;
-      var f = formularZeilen();
-      if (f.leer) {
-        wsStatus.textContent = 'Firmware fertig aufgespielt. Keine WLAN-Angaben eingetragen – du kannst die Kamera jetzt über Vogelhaus-Setup einrichten (Schritt 4) oder oben Angaben eintragen und unten senden.';
-        return;
-      }
-      if (f.fehler) {
-        wsStatus.textContent = 'Firmware fertig aufgespielt. ' + f.fehler;
-        return;
-      }
-      starteAutoUebertragung(f.zeilen);
-    });
+    function dialogTextSetzen(text) {
+      try {
+        var d = document.querySelector('ewt-install-dialog');
+        var pm = d && d.shadowRoot && d.shadowRoot.querySelector('ewt-page-message');
+        if (pm) pm.label = text;
+      } catch (e) {}
+    }
 
+    var autoErfolg = false;
+    var installPruefer = null;
+
+    function installPrueferStarten() {
+      if (installPruefer) return;
+      installPruefer = setInterval(function () {
+        var d = document.querySelector('ewt-install-dialog');
+        if (!d) {
+          clearInterval(installPruefer);
+          installPruefer = null;
+          return;
+        }
+        if (!d.dataset.vhBeobachtet) {
+          d.dataset.vhBeobachtet = '1';
+          d.addEventListener('closed', function () {
+            if (installPruefer) { clearInterval(installPruefer); installPruefer = null; }
+            // Falls es während des offenen Fensters nicht geklappt hat: jetzt
+            // (nach dem Schließen) noch einmal versuchen.
+            setTimeout(function () {
+              if (autoErfolg || autoLaeuft) return;
+              var f = formularZeilen();
+              if (f.zeilen) starteAutoUebertragung(f.zeilen);
+            }, 500);
+          }, { once: true });
+        }
+        var text = (d.shadowRoot && d.shadowRoot.textContent) || '';
+        if (/Installation complete!/.test(text)) {
+          if (autoErfolg || autoLaeuft) return;
+          var f = formularZeilen();
+          if (f.leer) {
+            autoErfolg = false;
+            dialogTextSetzen('Firmware ist drauf! Du hast keine WLAN-Angaben gemacht – Einrichtung über Vogelhaus-Setup (Schritt 4) oder Angaben oben eintragen und unten senden.');
+            wsStatus.textContent = 'Firmware fertig aufgespielt. Keine WLAN-Angaben eingetragen – du kannst die Kamera jetzt über Vogelhaus-Setup einrichten (Schritt 4) oder oben Angaben eintragen und unten senden.';
+            clearInterval(installPruefer);
+            installPruefer = null;
+            return;
+          }
+          if (f.fehler) {
+            dialogTextSetzen('Firmware ist drauf! ' + f.fehler);
+            wsStatus.textContent = 'Firmware fertig aufgespielt. ' + f.fehler;
+            return;
+          }
+          dialogTextSetzen('Firmware ist drauf! Jetzt IO0–GND entfernen und die Kamera neu starten – die WLAN-Daten werden automatisch übertragen ...');
+          starteAutoUebertragung(f.zeilen);
+        }
+      }, 500);
+    }
+
+    document.getElementById('install').addEventListener('click', function () {
+      installPrueferStarten();
+    });
+    // Fallback, falls der Klick nicht am Host ankommt: sobald das Aufspiel-
+    // Fenster im DOM erscheint, mit dem Beobachten beginnen.
+    new MutationObserver(function () {
+      if (document.querySelector('ewt-install-dialog')) installPrueferStarten();
+    }).observe(document.body, { childList: true });
   </script>
 
   <h2>3. Einstellungen später ändern</h2>
