@@ -45,7 +45,10 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-11"
+#define FIRMWARE_VERSION "2026.12.31-12"
+// Version der seriellen Einstellungs-Schnittstelle; der Webflasher fragt sie
+// vor dem Senden mit "VH-INFO" ab und verweigert das Senden bei zu alter Firmware.
+#define VH_PROTOKOLL 2
 
 // Wo die Kamera neue Firmware sucht. Beim Bauen ueber webflasher-bauen.sh
 // wird das automatisch auf die GitHub-Pages-Seite deines Repos gesetzt (oder
@@ -230,6 +233,9 @@ static void serielleEinstellungenLesen() {
       serModus = zeile.substring(9).toInt();
     } else if (zeile.startsWith("VH-MIN ")) {
       serMin = zeile.substring(7).toInt();
+    } else if (zeile == "VH-INFO") {
+      Serial.printf("VH-INFO %s %d\n", FIRMWARE_VERSION, VH_PROTOKOLL);
+      Serial.flush();
     } else if (zeile == "VH-SCAN") {
       serielleWlanListeSenden();
     } else if (zeile == "VH-KONFIG") {
