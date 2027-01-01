@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-16"
+#define FIRMWARE_VERSION "2026.12.31-17"
 // Version der seriellen Einstellungs-Schnittstelle; der Webflasher fragt sie
 // vor dem Senden mit "VH-INFO" ab und verweigert das Senden bei zu alter Firmware.
 #define VH_PROTOKOLL 2
@@ -435,11 +435,11 @@ bool wlanVerbinden() {
   return true;
 }
 
-bool fotoSenden() {
+// Bild vom Sensor holen. Der Sensor liefert manchmal beim allerersten Abruf
+// kein Bild, obwohl die Initialisierung geklappt hat. Deshalb kurz warten,
+// nochmal fragen und notfalls die Kamera einmal neu initialisieren.
+static camera_fb_t *fotoNehmen() {
   camera_fb_t *fb = esp_camera_fb_get();
-  // Der Sensor liefert manchmal beim allerersten Abruf kein Bild, obwohl
-  // die Initialisierung geklappt hat. Dann kurz warten und nochmal fragen;
-  // bleibt das Bild trotzdem aus, wird die Kamera einmal neu initialisiert.
   if (!fb) {
     Serial.println("Foto-Abruf fehlgeschlagen. Ich versuche es gleich nochmal ...");
     delay(400);
@@ -449,9 +449,14 @@ bool fotoSenden() {
     Serial.println("Foto-Abruf fehlgeschlagen. Ich starte die Kamera neu ...");
     esp_camera_deinit();
     kameraBereit = false;
-    if (!kameraStarten()) return false;
+    if (!kameraStarten()) return NULL;
     fb = esp_camera_fb_get();
   }
+  return fb;
+}
+
+bool fotoSenden() {
+  camera_fb_t *fb = fotoNehmen();
   if (!fb) {
     Serial.println("Foto hat nicht geklappt.");
     return false;
@@ -815,7 +820,12 @@ static String konfigSeite(const String &meldung, bool gut) {
          "button.auge{width:auto;margin-top:8px;padding:9px 14px;font-size:1rem;font-weight:600;background:#24303b;color:#eef4f8}"
          "a.knopf{display:inline-block;margin:10px 0 4px;padding:12px 18px;border-radius:10px;background:#2ea043;color:#fff;text-decoration:none;font-weight:700}"
          "</style></head><body><main><h1>Vogelhaus-Kamera einrichten</h1>");
-  if (einst.wlanName.length() > 0) {
+  // Der rote Hinweis gehoert nur auf die Einrichtungsseite, wenn die Kamera
+  // wirklich gerade keinen WLAN-Kontakt hat. Wer die Seite über die IP der
+  // Kamera im WLAN öffnet, sieht ihn sonst zu Unrecht.
+  if (einst.wlanName.length() > 0 &&
+      WiFi.status() != WL_CONNECTED &&
+      (WiFi.getMode() & WIFI_STA)) {
     s += F("<p class=\"meldung\">Mit dem gespeicherten WLAN &quot;");
     s += htmlSicher(einst.wlanName);
     s += F("&quot; hat die Verbindung nicht geklappt. Bitte WLAN-Name und Passwort pr&uuml;fen "
@@ -921,8 +931,11 @@ static void portalRoutenEinrichten() {
                      "h1{font-size:1.4rem;margin:0 0 12px}"
                      "img{max-width:100%;height:auto;border-radius:12px;border:2px solid #2a3844;background:#000}"
                      "a{color:#8fc3ff}</style></head><body><h1>Live-Bild der Kamera</h1>"
-                     "<img id=\"bild\" alt=\"Live-Bild\"><p><a href=\"/\">&larr; Zur&uuml;ck zur Einrichtung</a></p>"
-                     "<script>var b=document.getElementById('bild');function n(){b.src='/live.jpg?t='+Date.now();}"
+                     "<img id=\"bild\" alt=\"Live-Bild\"><p id=\"fehler\" class=\"klein\"></p><p><a href=\"/\">&larr; Zur&uuml;ck zur Einrichtung</a></p>"
+                     "<script>var b=document.getElementById('bild'),f=document.getElementById('fehler');"
+                     "function n(){f.textContent='Warte auf Bild ...';b.src='/live.jpg?t='+Date.now();}"
+                     "b.onload=function(){f.textContent='';};"
+                     "b.onerror=function(){f.textContent='Kein Bild von der Kamera. Bitte die Seite neu laden.';};"
                      "n();setInterval(n,700);</script></body></html>");
     portalServer.send(200, "text/html; charset=utf-8", seite);
   });
@@ -932,9 +945,9 @@ static void portalRoutenEinrichten() {
       portalServer.send(503, "text/plain; charset=utf-8", "Die Kamera startet nicht.");
       return;
     }
-    camera_fb_t *fb = esp_camera_fb_get();
+    camera_fb_t *fb = fotoNehmen();
     if (!fb) {
-      portalServer.send(503, "text/plain; charset=utf-8", "Kein Bild von der Kamera.");
+      portalServer.send(503, "text/plain; charset=utf-8", "Kein Bild von der Kamera (auch nach Retry).");
       return;
     }
     portalServer.sendHeader("Cache-Control", "no-store, max-age=0");
