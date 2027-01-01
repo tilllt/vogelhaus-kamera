@@ -53,12 +53,39 @@ func liste(name string) []string {
 }
 
 func KonfigLaden() (Konfig, error) {
+	// Viele Hoster (Render, Railway, Koyeb ...) geben PORT und ihre oeffentliche
+	// Adresse vor; beides wird benutzt, wenn BASE_URL/ADRESSE nicht gesetzt sind.
+	adresse := strings.TrimSpace(os.Getenv("ADRESSE"))
+	if adresse == "" {
+		if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+			adresse = ":" + strings.TrimPrefix(port, ":")
+		} else {
+			adresse = ":8090"
+		}
+	}
+	basis := strings.TrimSpace(os.Getenv("BASE_URL"))
+	if basis == "" {
+		for _, name := range []string{"RENDER_EXTERNAL_URL", "RAILWAY_PUBLIC_DOMAIN", "KOYEB_PUBLIC_DOMAIN", "NORTHFLANK_PUBLIC_URL"} {
+			v := strings.TrimSpace(os.Getenv(name))
+			if v == "" {
+				continue
+			}
+			if !strings.HasPrefix(v, "http://") && !strings.HasPrefix(v, "https://") {
+				v = "https://" + v
+			}
+			basis = v
+			break
+		}
+	}
+	if basis == "" {
+		basis = "http://localhost:8090"
+	}
 	k := Konfig{
-		BasisURL:         strings.TrimRight(umgebung("BASE_URL", "http://localhost:8090"), "/"),
-		Adresse:          umgebung("ADRESSE", ":8090"),
+		BasisURL:         strings.TrimRight(basis, "/"),
+		Adresse:          adresse,
 		DatenOrdner:      umgebung("DATEN_ORDNER", "./data"),
 		SessionSecret:    os.Getenv("SESSION_SECRET"),
-		OIDCIssuer:       strings.TrimSpace(os.Getenv("OIDC_ISSUER")),  // Schraegstrich am Ende behalten: Authentik-Issuer endet auf "/"
+		OIDCIssuer:       strings.TrimSpace(os.Getenv("OIDC_ISSUER")), // Schraegstrich am Ende behalten: Authentik-Issuer endet auf "/"
 		OIDCClientID:     os.Getenv("OIDC_CLIENT_ID"),
 		OIDCClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
 		OIDCScopes:       liste("OIDC_SCOPES"),

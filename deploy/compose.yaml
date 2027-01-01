@@ -20,9 +20,11 @@ services:
       - vogelhaus
 
   picoidp:
-    # Selbst gebaut aus den Quellen von v0.9.4 (siehe deploy/picoidp-selbstbau.md),
-    # in der eigenen Forgejo-Registry, per Digest festgenagelt.
-    image: git.n0ne.de/till/picoidp@sha256:215fd10d864bed63a8a4bc7aa7993358ab500015c65f9160a31639abad9bcb8d
+    # Offizielles PicoIDP-Abbild (https://github.com/rmalchow/picoidp). Fuer
+    # reproduzierbare Deployments auf eine feste Version oder einen Digest
+    # festnageln. Wer schon einen OIDC-Anbieter hat, kann diesen Dienst und
+    # die picoidp-Abhaengigkeiten/Caddy-Eintraege weglassen.
+    image: harbor.rand0m.me/public/picoidp:latest
     restart: unless-stopped
     environment:
       IDP_BASE_URL: https://${IDP_DOMAIN:?}
@@ -39,8 +41,8 @@ services:
   vogelhaus:
     build:
       context: ../server
-    # Oder ein fertiges Abbild (Digest festnageln):
-    # image: ghcr.io/mekotools/vogelhaus-server@sha256:...
+    # Oder ein fertiges Abbild (Tag oder besser Digest festnageln):
+    # image: ghcr.io/DEIN-GITHUB-NAME/vogelhaus-server:latest
     restart: unless-stopped
     environment:
       ADRESSE: ":8090"

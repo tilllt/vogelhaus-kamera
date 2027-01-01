@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-        id="de.mekotools.vogelhaus" version="1.0.0" viewmodes="maximized">
+        id="org.vogelhauskamera.app" version="1.0.0" viewmodes="maximized">
   <name>Vogelhaus</name>
   <description>Die Vogelhaus-Galerie am Samsung Smart TV</description>
-  <author href="https://mekotools.de">MekoTools</author>
+  <author>Vogelhaus-Kamera-Projekt</author>
   <icon src="icon.png"/>
   <content src="index.html"/>
 

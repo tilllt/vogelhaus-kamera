@@ -9,9 +9,9 @@ versteht (mit einem Erwachsenen für Strom und Werkzeug):
 
 ➡️ **[ANLEITUNG.md](ANLEITUNG.md)**
 
-➡️ **Live-Instanz:** [vogelhaus.n0ne.de](https://vogelhaus.n0ne.de) (Anmeldung über `auth.n0ne.de`; Betriebsbeschreibung in [`deploy/n0ne-vps.md`](deploy/n0ne-vps.md))
+➡️ **Webflasher (im Browser aufspielen, ohne Arduino):** Das Repo bringt den Webflasher mit. Nach dem Forken und einem Push auf `main` veröffentlicht `.github/workflows/pages.yml` die Seite automatisch unter `https://<DEIN-GITHUB-NAME>.github.io/<repo>/` (GitHub Pages muss im Repo auf „GitHub Actions“ stehen). Alternativ liefert der Go-Server dieselbe Seite unter `https://<dein-server>/flasher`. Der ESP32-CAM hat keine USB-Buchse – zum Aufspielen braucht man den Steckadapter **ESP32-CAM-MB** oder einen **USB-Seriell-Wandler** (Verdrahtung und IO0–GND-Brücke in der Anleitung, Kapitel 2d).
 
-➡️ **Webflasher (im Browser aufspielen, ohne Arduino):** [tilllt.github.io/vogelhaus-kamera](https://tilllt.github.io/vogelhaus-kamera/) – veröffentlicht als GitHub-Pages-Seite direkt aus diesem Repo (`.github/workflows/pages.yml`), ohne Anmeldung. Alternativ liefert der Go-Server dieselbe Seite unter `https://<server>/flasher`. Der ESP32-CAM hat keine USB-Buchse – zum Aufspielen braucht man den Steckadapter **ESP32-CAM-MB** oder einen **USB-Seriell-Wandler** (Verdrahtung und IO0–GND-Brücke in der Anleitung, Kapitel 2d).
+➡️ **Selbst betreiben:** Das Projekt ist eine Vorlage zum Forken: Firmware bauen, Webflasher über GitHub Pages, Server per Docker oder Ein-Klick-Hoster – alle persönlichen Angaben (WLAN, Server, Schlüssel) trägst du nur in deiner eigenen Installation ein, nicht im Repo.
 
 ## Was ist drin?
 
@@ -22,10 +22,10 @@ versteht (mit einem Erwachsenen für Strom und Werkzeug):
 | `software/empfaenger/` | Kleiner Python-Empfänger für den Einstieg (nur Standardbibliothek, eine Galerie-Seite) |
 | `server/` | **Vollständiger Server in Go**: Galerie, Suche, Vogel-Erkennung per BYOK, OIDC-Anmeldung, TV-Ansicht (`/tv`), **Webflasher** (`/flasher`) mit eingebetteter Firmware, **OTA-Auslieferung** (`/firmware/latest`, `/firmware/vogelhaus.bin`), Dockerfile |
 | `tv-app/` | **App für Samsung Smart TV** (Tizen-Web-App): fragt die Server-Adresse ab und öffnet die TV-Ansicht; Anleitung zum Bauen/Signieren |
-| `deploy/` | **Betriebsstapel** (Docker Compose) mit PicoIDP (OpenID Connect), Vogelhaus-Server und Caddy für HTTPS |
+| `deploy/` | **Betriebsstapel** (Docker Compose) mit PicoIDP (OpenID Connect), Vogelhaus-Server und Caddy für HTTPS; [`deploy/hoster.md`](deploy/hoster.md) beschreibt Ein-Klick-Hoster ohne eigenen Server |
 | `docs/VOGELERKENNUNG.md` | Geprüfte Dienste zur Vogelbestimmung und wie BYOK funktioniert |
 | `server/static/flasher/` | Webflasher-Seite (`/flasher`), `manifest.json`, Firmware-Teile für esp-web-tools und `firmware/latest.json` (Version, Größe, SHA-256) für OTA; baut `software/esp32cam-vogelhaus/webflasher-bauen.sh` |
-| `.github/workflows/pages.yml` | veröffentlicht `server/static/flasher/` als GitHub-Pages-Seite (Spiegel des Repos: `tilllt/vogelhaus-kamera`, Quelle: Forgejo `git.n0ne.de/till/vogelhaus-kamera`) |
+| `.github/workflows/pages.yml` | veröffentlicht `server/static/flasher/` als GitHub-Pages-Seite (Firmware + Webflasher) |
 
 ## Zwei Wege
 
@@ -43,8 +43,29 @@ ESP32-CAM ──POST /foto──▶ vogelhaus-Server (Go) ──▶ Galerie / Su
                                    └──▶ Anmeldung über PicoIDP (OIDC)
 ```
 
-Start mit dem Betriebsstapel: [`deploy/README.md`](deploy/README.md)
+Start mit dem Betriebsstapel (eigener VPS): [`deploy/README.md`](deploy/README.md)
 Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
+
+## Server ohne eigenen Server (Ein-Klick-Hoster)
+
+Du brauchst keinen VPS und kein Docker-Wissen: Diese Hoster verbinden sich mit
+deinem GitHub-Repo, bauen `server/Dockerfile` und geben dir eine HTTPS-Adresse.
+Wichtig ist überall ein **persistentes Volume auf `/data`** (sonst sind Fotos
+und Datenbank nach jedem Deploy weg) und ein **OIDC-Anmeldedienst** (z. B.
+PicoIDP als zweiter Dienst). Details, Umgebungsvariablen und Stolperfallen:
+[`deploy/hoster.md`](deploy/hoster.md).
+
+| Hoster | In Kurzform | Persistenter Speicher |
+|--------|-------------|-----------------------|
+| **Render** | Blueprint [`render.yaml`](render.yaml) liegt im Repo: „New → Blueprint“ mit deinem Fork | Disk `/data` (nur bezahlte Instanzen) |
+| **Railway** | Repo verbinden, Root Directory `server`, Dockerfile wird erkannt | Volume `/data`, `RAILWAY_RUN_UID=0` setzen |
+| **Northflank** | Git-Repo als Service, Build mit `server/Dockerfile` | Persistent Volume `/data` |
+| **Koyeb** | „Deploy from GitHub“, Dockerfile | Volume `/data` (Public Preview, Backup mitnehmen) |
+
+Für alle gilt: Preise und Freikontingente ändern sich (Links in
+[`deploy/hoster.md`](deploy/hoster.md)); „Free“ heißt oft Schlafmodus oder kein
+persistenter Speicher. Ein eigener kleiner VPS mit
+[`deploy/compose.yaml`](deploy/compose.yaml) ist die andere Option.
 
 ## Kurzüberblick Technik
 
@@ -77,18 +98,21 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
   ersten Aufruf). Im Zeit-/PIR-Modus gibt es sonst keine Webseite – die
   Kamera sendet ihr Foto und schläft.
 - **OTA (Firmware ohne Kabel):** Partitionsschema `min_spiffs` (zwei
-  App-Plätze `ota_0`/`ota_1`). Neue Firmware liegt auf der GitHub-Pages-Seite
-  (`https://tilllt.github.io/vogelhaus-kamera/firmware/latest.json` +
-  `.bin`); klappt das nicht, fragt die Kamera `<Server>/firmware/latest.json` (beide
-  Endpunkte liefert der Go-Server ebenfalls aus). Beim Start (im Dauerbetrieb
-  alle 6 Stunden) vergleicht sie die Version mit `FIRMWARE_VERSION`, lädt das
-  Abbild, prüft Größe und SHA-256 und schaltet erst dann um; im
-  `Vogelhaus-Setup` gibt es zusätzlich einen Datei-Upload. Die Version wird im
-  Sketch hochgezählt, `webflasher-bauen.sh` schreibt `latest.json` passend zum
-  Abbild; der GitHub-Pages-Workflow veröffentlicht beides mit.
+  App-Plätze `ota_0`/`ota_1`). Neue Firmware liegt auf deiner GitHub-Pages-Seite
+  (`https://<DEIN-GITHUB-NAME>.github.io/<repo>/firmware/latest.json` + `.bin`);
+  klappt das nicht, fragt die Kamera `<Server>/firmware/latest.json` (beide
+  Endpunkte liefert der Go-Server ebenfalls aus). Die Pages-Adresse trägt
+  `webflasher-bauen.sh` automatisch aus deinem GitHub-Remote als `OTA_ADRESSE`
+  in die Firmware ein (oder du setzt `OTA_ADRESSE` selbst in `config.h` /
+  Umgebung). Beim Start (im Dauerbetrieb alle 6 Stunden) vergleicht sie die
+  Version mit `FIRMWARE_VERSION`, lädt das Abbild, prüft Größe und SHA-256 und
+  schaltet erst dann um; im `Vogelhaus-Setup` gibt es zusätzlich einen
+  Datei-Upload. Die Version wird im Sketch hochgezählt,
+  `webflasher-bauen.sh` schreibt `latest.json` passend zum Abbild; der
+  GitHub-Pages-Workflow veröffentlicht beides mit.
 - **Python-Empfänger starten:** `python3 empfaenger.py` (Optionen: `--port`, `--ordner`)
 - **Go-Server:** `go test ./...`, Docker: `docker build -t vogelhaus-server ./server`
-- **OIDC:** PicoIDP `v0.9.4` im Compose-Stapel, selbst gebaut und in der eigenen Registry (`git.n0ne.de/till/picoidp`, per Digest festgenagelt; siehe `deploy/picoidp-selbstbau.md`); Redirect-URI `<BASE_URL>/auth/callback`
+- **OIDC:** z. B. PicoIDP im Compose-Stapel (`harbor.rand0m.me/public/picoidp`, Doku: <https://github.com/rmalchow/picoidp>) oder ein anderer OpenID-Connect-Anbieter mit Authorization Code + PKCE und Gerätecode-Grant; Redirect-URI `<BASE_URL>/auth/callback`
 
 ## Getestet
 
@@ -120,11 +144,12 @@ Technik und Schnittstellen des Servers: [`server/README.md`](server/README.md)
   16,7 MB) und als Container geprüft: `/healthz`, Upload per curl, Galerie,
   JSON-Schnittstelle und Selbstprüfung (`--healthcheck`) liefen durch.
 - `deploy/compose.yaml` besteht `docker compose config -q`, das `Caddyfile`
-  besteht `caddy validate`. PicoIDP `v0.9.4` wurde aus den Quellen gebaut,
-  in die eigene Registry gelegt (`git.n0ne.de/till/picoidp`, anonym ziehbar)
-  und als Abbild auf `vps.n0ne.de` gestartet: `/readyz`, Discovery und
-  `/device` antworten. Der komplette Live-Anmeldeweg mit einem echten PicoIDP
-  im Compose-Stapel steht noch aus; er ist per Testanbieter in `go test` belegt.
+  besteht `caddy validate`. Die OIDC-Endpunkte (Discovery und `/device`) wurden
+  gegen eine echte PicoIDP-Instanz geprüft; der komplette Anmeldeweg im
+  Compose-Stapel ist per Testanbieter in `go test` belegt.
+- Die Ein-Klick-Hoster in [`deploy/hoster.md`](deploy/hoster.md) sind
+  Anleitungen auf Basis der Anbieter-Dokumentation; die Blueprint-Datei
+  `render.yaml` ist nicht gegen ein Render-Konto getestet.
 
 ## Sicherheit und Natur
 

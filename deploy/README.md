@@ -1,13 +1,15 @@
 # Betriebsstapel: Vogelhaus-Server + PicoIDP + Caddy (TLS)
 
-> Diese Instanz läuft auf dem n0ne-VPS bereits mit Traefik und Authentik: siehe [`n0ne-vps.md`](n0ne-vps.md).
+Für einen eigenen Server/VPS mit Docker. Wer keinen Server hat, nutzt einen
+Ein-Klick-Hoster – siehe [`hoster.md`](hoster.md) und den Abschnitt im
+Haupt-README.
 
 Dieser Stapel bringt alles mit, was für den Betrieb nötig ist:
 
 | Dienst | Aufgabe | Adresse |
 |--------|---------|---------|
 | `caddy` | HTTPS-Zertifikate (Let's Encrypt) und Weiterleitung | Ports 80/443 |
-| `picoidp` | OpenID-Connect-Anmeldedienst (PicoIDP v0.9.4, selbst gebaut, `git.n0ne.de/till/picoidp`) | `https://<IDP_DOMAIN>` |
+| `picoidp` | OpenID-Connect-Anmeldedienst (PicoIDP, offizielles Abbild `harbor.rand0m.me/public/picoidp`) | `https://<IDP_DOMAIN>` |
 | `vogelhaus` | Galerie, Suche, BYOK-Erkennung, Foto-Upload | `https://<VOGEL_DOMAIN>` |
 
 Beide Anwendungen sind nur im internen Docker-Netz erreichbar; nach außen ist
@@ -32,7 +34,7 @@ docker compose ps
 
 `vogelhaus` baut in der Voreinstellung aus `../server`. Wer ein fertiges
 Abbild hat, trägt in `compose.yaml` statt `build:` die passende `image:`-Zeile
-mit Digest ein (z. B. `ghcr.io/mekotools/vogelhaus-server@sha256:…`).
+mit Tag oder Digest ein (z. B. `ghcr.io/DEIN-GITHUB-NAME/vogelhaus-server:latest`).
 
 ## 3. PicoIDP einrichten (einmalig)
 
@@ -103,14 +105,14 @@ Schlüssel nicht wiederherstellbar.
 
 ## 6b. Woher das PicoIDP-Abbild kommt
 
-Das Abbild wird nicht mehr vom Hersteller-Register (`harbor.rand0m.me`) gezogen,
-sondern aus den Quellen von PicoIDP v0.9.4 selbst gebaut und in der eigenen
-Forgejo-Registry abgelegt:
-
-`git.n0ne.de/till/picoidp@sha256:215fd10d864bed63a8a4bc7aa7993358ab500015c65f9160a31639abad9bcb8d`
-
-Der Digest ist im `compose.yaml` festgenagelt. Wie man es neu baut und
-veröffentlicht: [`picoidp-selbstbau.md`](picoidp-selbstbau.md).
+`compose.yaml` nutzt das offizielle PicoIDP-Abbild
+`harbor.rand0m.me/public/picoidp:latest` (Upstream:
+<https://github.com/rmalchow/picoidp>, Doku unter <https://picoidp.dev/>). Für
+einen festen Stand die Version als Tag setzen oder das Abbild in eine eigene
+Registry spiegeln und per Digest festnageln. Alternativ lässt sich jeder
+andere OpenID-Connect-Anbieter verwenden, der Authorization Code + PKCE und
+den Gerätecode-Ablauf unterstützt (der `picoidp`-Dienst und der
+IDP-Block im Caddyfile entfallen dann).
 
 ## 7. Update
 

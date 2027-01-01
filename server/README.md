@@ -34,8 +34,8 @@ Siehe `../deploy/README.md`. Kurzfassung der Umgebungsvariablen:
 
 | Variable | Pflicht | Bedeutung |
 |----------|---------|-----------|
-| `BASE_URL` | ja | öffentliche Adresse, z. B. `https://vogelhaus.example.com` |
-| `ADRESSE` | nein | Lauschadresse, Standard `:8090` |
+| `BASE_URL` | ja | öffentliche Adresse, z. B. `https://vogelhaus.example.com`; bei Render/Railway/Koyeb auch automatisch aus `RENDER_EXTERNAL_URL`, `RAILWAY_PUBLIC_DOMAIN` bzw. `KOYEB_PUBLIC_DOMAIN` |
+| `ADRESSE` | nein | Lauschadresse, Standard `:8090`; ohne Angabe wird `PORT` des Hosters benutzt |
 | `DATEN_ORDNER` | nein | Datenverzeichnis, Standard `./data` |
 | `SESSION_SECRET` | ja | ≥ 32 Zeichen; verschlüsselt BYOK-Schlüssel und signiert Cookies |
 | `OIDC_ISSUER` | ja | z. B. `https://idp.example.com` (PicoIDP ohne Pfadzusatz) |

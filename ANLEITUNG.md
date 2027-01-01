@@ -76,7 +76,7 @@ So schaltest du es ein: In der `config.h` `#define KAMERA_BEWEGUNG 1` setzen. In
 
 ## 2d. Extra: Aufspielen im Browser und Einrichten per Handy (Webflasher)
 
-Du brauchst kein Arduino-Programm auf dem Computer. Die Aufspiel-Seite gibt es im Internet: **https://tilllt.github.io/vogelhaus-kamera/** – und genauso auf deinem großen Server unter `https://<dein-server>/flasher`.
+Du brauchst kein Arduino-Programm auf dem Computer. Die Aufspiel-Seite gibt es im Internet: unter der GitHub-Pages-Adresse eures Projekts (z. B. **https://<dein-github-name>.github.io/vogelhaus-kamera/** – frag einen Erwachsenen, welche Adresse euer Fork hat) und genauso auf deinem großen Server unter `https://<dein-server>/flasher`.
 
 **Der ESP32-CAM hat keine USB-Buchse.** Zum Aufspielen brauchst du einen Adapter auf USB. Es gibt zwei Sorten:
 
@@ -101,7 +101,7 @@ Dazu eine Brücke von **IO0** nach **GND** legen (IO0 ist einer der Anschlusspin
 6. Auf der Einrichtungsseite ausfüllen: WLAN aus der Liste (2,4 GHz!), WLAN-Passwort, Server-Adresse, Name vom Vogelhaus und wie die Kamera auslösen soll (Zeitauslöser / Bewegungsmelder / Kamera-Bewegungssuche). Mit dem Knopf **Passwort anzeigen** siehst du, was du beim Passwort getippt hast. **Speichern** drücken. Klappt die Verbindung mit dem gespeicherten WLAN nicht, steht oben auf der Seite noch einmal drin, welches WLAN gespeichert ist – dann Passwort und 2,4 GHz prüfen und neu speichern.
 7. Die Kamera startet neu, verbindet sich mit deinem WLAN und macht ein Testfoto.
 
-**Praktisch:** Die Einstellungen bleiben in der Kamera gespeichert. Wenn du später ein anderes WLAN oder einen anderen Server willst, musst du nichts neu aufspielen: Schon beim Start, spätestens wenn das WLAN nicht klappt, macht die Kamera wieder das WLAN **Vogelhaus-Setup** auf. Die Seite zeigt dein Passwort nicht an – leer lassen heißt „Passwort bleibt wie es war“.
+**Praktisch:** Die Einstellungen bleiben in der Kamera gespeichert. Wenn du später ein anderes WLAN oder einen anderen Server willst, musst du nichts neu aufspielen – wie das geht, steht in Abschnitt 2f. Klappt das WLAN nicht mehr (neuer Router, neues Passwort), macht die Kamera beim Start von selbst wieder das WLAN **Vogelhaus-Setup** auf. Die Seite zeigt dein Passwort nicht an – leer lassen heißt „Passwort bleibt wie es war“.
 
 ## 2e. Extra: Neue Firmware ohne Kabel (OTA)
 
@@ -109,7 +109,7 @@ Dazu eine Brücke von **IO0** nach **GND** legen (IO0 ist einer der Anschlusspin
 
 **Einmal mit Kabel:** Damit das klappt, muss die Kamera einmal die neue Firmware mit OTA-Fähigkeit bekommen – per Webflasher (Abschnitt 2d) oder mit der Arduino IDE. Die ältere Firmware kann OTA noch nicht. Danach brauchst du das Kabel nicht mehr.
 
-**Von allein:** Sobald die Kamera im WLAN ist, fragt sie nach der neuesten Version. Die Firmware liegt auf der GitHub-Seite des Projekts (`https://tilllt.github.io/vogelhaus-kamera/firmware/latest.json`); klappt das nicht, fragt sie deinen Server (`https://<dein-server>/firmware/latest.json`). Ist dort eine andere Version als die eigene, lädt sie die neue Firmware (`vogelhaus.bin`), rechnet eine Prüfsumme nach (SHA-256 – das ist wie ein Fingerabdruck der Datei) und speichert sie in den zweiten Firmware-Platz. Erst wenn Größe und Prüfsumme genau passen, startet sie mit der neuen Firmware neu. Stimmt etwas nicht (WLAN weg, Datei kaputt), bleibt die alte Firmware einfach in Betrieb. Im Dauerbetrieb (Kamera-Bewegungssuche) schaut sie alle 6 Stunden nach.
+**Von allein:** Sobald die Kamera im WLAN ist, fragt sie nach der neuesten Version. Die Firmware liegt auf der GitHub-Seite eures Projekts (`https://<dein-github-name>.github.io/<repo>/firmware/latest.json`); klappt das nicht, fragt sie deinen Server (`https://<dein-server>/firmware/latest.json`). Ist dort eine andere Version als die eigene, lädt sie die neue Firmware (`vogelhaus.bin`), rechnet eine Prüfsumme nach (SHA-256 – das ist wie ein Fingerabdruck der Datei) und speichert sie in den zweiten Firmware-Platz. Erst wenn Größe und Prüfsumme genau passen, startet sie mit der neuen Firmware neu. Stimmt etwas nicht (WLAN weg, Datei kaputt), bleibt die alte Firmware einfach in Betrieb. Im Dauerbetrieb (Kamera-Bewegungssuche) schaut sie alle 6 Stunden nach.
 
 **Von Hand:** Öffne die Einrichtungsseite (Abschnitt 2f: im WLAN **Vogelhaus-Setup** unter `http://192.168.4.1`, im 3-Minuten-Fenster unter der WLAN-Adresse der Kamera oder im Dauerbetrieb). Unten steht „Neue Firmware (OTA)“ mit der aktuellen Version. Dort eine Firmware-Datei (`.bin`) auswählen und **Firmware hochladen und neu starten** drücken.
 

@@ -1,0 +1,42 @@
+# Render-Blueprint fuer den Vogelhaus-Server (siehe deploy/hoster.md).
+# In Render: New -> Blueprint -> dieses Repo waehlen. Die mit "sync: false"
+# markierten Variablen fragt Render beim Einrichten ab.
+# Hinweis: Persistent Disks gibt es bei Render nur fuer bezahlte Instanzen.
+services:
+  - type: web
+    name: vogelhaus
+    runtime: docker
+    plan: starter
+    dockerContext: ./server
+    dockerfilePath: ./server/Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: ADRESSE
+        value: ":10000"
+      - key: DATEN_ORDNER
+        value: /data
+      - key: BASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DEVICE_TOKEN
+        generateValue: true
+      - key: OIDC_ISSUER
+        sync: false
+      - key: OIDC_CLIENT_ID
+        sync: false
+      - key: OIDC_CLIENT_SECRET
+        sync: false
+      - key: OIDC_SCOPES
+        value: "openid profile email"
+      - key: ERLAUBTE_GRUPPEN
+        sync: false
+      - key: ADMIN_GRUPPEN
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+    disk:
+      name: vogelhaus-data
+      mountPath: /data
+      sizeGB: 1

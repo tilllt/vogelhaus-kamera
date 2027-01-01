@@ -1,4 +1,4 @@
-module github.com/mekotools/vogelhaus-server
+module vogelhaus-server
 
 go 1.26.0
 

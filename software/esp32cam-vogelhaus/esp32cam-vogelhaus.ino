@@ -45,12 +45,13 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-9"
+#define FIRMWARE_VERSION "2026.12.31-10"
 
-// Wo die Kamera neue Firmware sucht. Standard: die GitHub-Pages-Seite des
-// Projekts. (In config.h kann man OTA_ADRESSE auf etwas anderes setzen.)
+// Wo die Kamera neue Firmware sucht. Beim Bauen ueber webflasher-bauen.sh
+// wird das automatisch auf die GitHub-Pages-Seite deines Repos gesetzt (oder
+// auf den Wert von OTA_ADRESSE). Ohne Angabe wird nur der eigene Server gefragt.
 #ifndef OTA_ADRESSE
-#define OTA_ADRESSE "https://tilllt.github.io/vogelhaus-kamera"
+#define OTA_ADRESSE ""
 #endif
 
 // --- Anschluss-Pins der Kamera auf dem AI-Thinker-Board (nicht aendern) ---

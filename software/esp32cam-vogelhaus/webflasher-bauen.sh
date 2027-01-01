@@ -16,6 +16,29 @@ cp "$HIER/esp32cam-vogelhaus.ino" "$BAU/esp32cam-vogelhaus/"
 # Startwerte sind absichtlich die Beispielwerte (keine Geheimnisse im Abbild).
 cp "$HIER/config.h.example" "$BAU/esp32cam-vogelhaus/config.h"
 
+# OTA-Adresse: OTA_ADRESSE aus der Umgebung, sonst automatisch die
+# GitHub-Pages-Adresse des Repos (https://<name>.github.io/<repo>) - so passt
+# sie bei jedem Fork. Ohne GitHub-Remote fragt die Kamera nur den eigenen Server.
+OTA_URL="${OTA_ADRESSE:-}"
+if [ -z "$OTA_URL" ]; then
+  ORIGIN="$(git -C "$REPO" remote get-url origin 2>/dev/null || true)"
+  case "$ORIGIN" in
+    *github.com*)
+      PFAD="${ORIGIN##*github.com}"; PFAD="${PFAD#[:/]}"; PFAD="${PFAD%.git}"
+      BENUTZER="${PFAD%%/*}"; REPO_NAME="${PFAD#*/}"
+      if [ -n "$BENUTZER" ] && [ -n "$REPO_NAME" ] && [ "$BENUTZER" != "$REPO_NAME" ]; then
+        OTA_URL="https://${BENUTZER}.github.io/${REPO_NAME}"
+      fi
+      ;;
+  esac
+fi
+if [ -n "$OTA_URL" ]; then
+  printf '\n#define OTA_ADRESSE "%s"\n' "$OTA_URL" >> "$BAU/esp32cam-vogelhaus/config.h"
+  echo "OTA-Adresse: $OTA_URL"
+else
+  echo "OTA-Adresse: keine (nur eigener Server; OTA_ADRESSE setzen oder GitHub-Remote anlegen)"
+fi
+
 # min_spiffs: zwei gleich grosse App-Speicherplaetze (ota_0/ota_1) - noetig fuer OTA.
 "$ARDUINO_CLI" compile --fqbn "esp32:esp32:esp32cam:PartitionScheme=min_spiffs" \
   --build-path "$BAU/build" "$BAU/esp32cam-vogelhaus"
