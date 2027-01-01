@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-18"
+#define FIRMWARE_VERSION "2026.12.31-19"
 // Version der seriellen Einstellungs-Schnittstelle; der Webflasher fragt sie
 // vor dem Senden mit "VH-INFO" ab und verweigert das Senden bei zu alter Firmware.
 #define VH_PROTOKOLL 2
@@ -633,14 +633,28 @@ static bool otaPruefen() {
   bool hashOk = (psa_hash_setup(&hash, PSA_ALG_SHA_256) == PSA_SUCCESS);
   uint8_t puffer[1024];
   WiFiClient *strom = dl.getStreamPtr();
-  strom->setTimeout(5000);
+  strom->setTimeout(30000);
   size_t geladen = 0;
   bool fehler = !hashOk;
+  // HTTPS liefert bei TLS oft nur kleine Stuecke und gelegentlich einen
+  // leeren Read, ohne dass die Verbindung defekt ist. Deshalb nicht
+  // readBytes() mit sofortigem Abbruch nehmen, sondern Stueck fuer Stueck
+  // lesen und kurze Pausen zulaessen.
+  unsigned long letzteDaten = millis();
   while (!fehler && geladen < (size_t)groesse) {
     size_t wunsch = (size_t)groesse - geladen;
     if (wunsch > sizeof(puffer)) wunsch = sizeof(puffer);
-    size_t n = strom->readBytes(puffer, wunsch);
-    if (n == 0) { fehler = true; break; }
+    size_t n = strom->read(puffer, wunsch);
+    if (n == 0) {
+      delay(20);
+      if (millis() - letzteDaten > 30000) {
+        Serial.println("OTA: Keine Daten mehr vom Server.");
+        fehler = true;
+        break;
+      }
+      continue;
+    }
+    letzteDaten = millis();
     if (psa_hash_update(&hash, puffer, n) != PSA_SUCCESS) { fehler = true; break; }
     if (Update.write(puffer, n) != n) { fehler = true; break; }
     geladen += n;
