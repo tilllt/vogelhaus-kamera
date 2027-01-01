@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-13"
+#define FIRMWARE_VERSION "2026.12.31-14"
 // Version der seriellen Einstellungs-Schnittstelle; der Webflasher fragt sie
 // vor dem Senden mit "VH-INFO" ab und verweigert das Senden bei zu alter Firmware.
 #define VH_PROTOKOLL 2
@@ -434,6 +434,21 @@ bool wlanVerbinden() {
 
 bool fotoSenden() {
   camera_fb_t *fb = esp_camera_fb_get();
+  // Der Sensor liefert manchmal beim allerersten Abruf kein Bild, obwohl
+  // die Initialisierung geklappt hat. Dann kurz warten und nochmal fragen;
+  // bleibt das Bild trotzdem aus, wird die Kamera einmal neu initialisiert.
+  if (!fb) {
+    Serial.println("Foto-Abruf fehlgeschlagen. Ich versuche es gleich nochmal ...");
+    delay(400);
+    fb = esp_camera_fb_get();
+  }
+  if (!fb) {
+    Serial.println("Foto-Abruf fehlgeschlagen. Ich starte die Kamera neu ...");
+    esp_camera_deinit();
+    kameraBereit = false;
+    if (!kameraStarten()) return false;
+    fb = esp_camera_fb_get();
+  }
   if (!fb) {
     Serial.println("Foto hat nicht geklappt.");
     return false;
