@@ -113,6 +113,8 @@ Dazu eine Brücke von **IO0** nach **GND** legen (IO0 ist einer der Anschlusspin
 
 **Von Hand:** Öffne die Einrichtungsseite (Abschnitt 2f: im WLAN **Vogelhaus-Setup** unter `http://192.168.4.1`, im 3-Minuten-Fenster unter der WLAN-Adresse der Kamera oder im Dauerbetrieb). Unten steht „Neue Firmware (OTA)“ mit der aktuellen Version. Dort eine Firmware-Datei (`.bin`) auswählen und **Firmware hochladen und neu starten** drücken.
 
+**Wann sie nachsieht:** Im Zeitauslöser bei jedem Foto, im Modus Bewegungserkennung per Kamera alle 6 Stunden und im Bewegungsmelder-Modus bei jeder Bewegung – und einmal am Tag weckt sie sich zusätzlich selbst, damit sie auch ohne Bewegungen und ohne Kontrollfoto neue Firmware holt. Ein Neustart (Reset oder kurz vom Strom) prüft ebenfalls sofort. Die GitHub-Seite darf eine neue Version bis zu 10 Minuten lang noch nicht zeigen (Zwischenspeicher).
+
 **Gut zu wissen:** Die Prüfsumme schützt vor halb geladenen oder vertauschten Dateien. Neue Firmware kommt aus dem Projekt (GitHub-Seite) oder von deinem eigenen Server. Auf der Einrichtungsseite steht die Versionsnummer, damit du siehst, was gerade läuft.
 
 ## 2f. Extra: Einstellungen später noch ändern

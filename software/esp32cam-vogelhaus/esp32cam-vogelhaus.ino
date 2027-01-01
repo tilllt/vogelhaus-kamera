@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-8"
+#define FIRMWARE_VERSION "2026.12.31-9"
 
 // Wo die Kamera neue Firmware sucht. Standard: die GitHub-Pages-Seite des
 // Projekts. (In config.h kann man OTA_ADRESSE auf etwas anderes setzen.)
@@ -630,6 +630,10 @@ void schlafenLegen() {
     Serial.printf("Gute Nacht. Naechstes Foto in %d Minuten.\n", minuten);
   } else {
     Serial.println("Gute Nacht. Ich schlafe jetzt und warte auf Bewegung.");
+    // Auch ohne PIR-Bewegung einmal am Tag aufwachen: dann kann die Kamera
+    // nach neuer Firmware sehen und schickt ein Kontrollfoto.
+    esp_sleep_enable_timer_wakeup(12ULL * 3600ULL * 1000000ULL);
+    Serial.println("Zusaetzlich wecke ich mich alle 12 Stunden fuer ein Kontrollfoto und Firmware-Update.");
   }
   Serial.flush();
   delay(100);
