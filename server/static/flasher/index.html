@@ -77,32 +77,31 @@
     <li>Starte das Board neu: kurz <span class="pin">RST</span> drücken (falls vorhanden) oder den Strom kurz ab- und wieder anstecken – <strong>während die Brücke steckt</strong>. Die Brücke bleibt dran, bis das Aufspielen fertig ist.</li>
   </ol>
 
-  <h2>2. Aufspielen</h2>
-  <p>Klicke auf <strong>Verbinden</strong> (unten erscheint der Knopf der Aufspiel-Hilfe), wähle im Fenster den USB-Anschluss des ESP32-CAM aus und warte, bis „Installation complete“ (bzw. „Installiert“) steht.</p>
+  <h2>2. Aufspielen und WLAN mitgeben</h2>
+  <p>Erst die Firmware aufspielen: auf <strong>Verbinden</strong> klicken, im Fenster den USB-Anschluss des
+  ESP32-CAM aussuchen und warten, bis „Installation complete“ („Installiert“) dasteht. Danach das
+  Aufspiel-Fenster schließen, die Brücke <span class="pin">IO0–GND</span> entfernen und die Kamera neu starten.</p>
   <div class="box">
     <esp-web-install-button manifest="manifest.json"></esp-web-install-button>
-    <p class="klein">Der Knopf heißt je nach Sprache „Connect“ / „Install“ / „Verbinden“.
-    Falls dein Browser das nicht kann, sagt der Knopf das – nimm dann Chrome oder Edge auf einem Computer.
-    Dein USB-Adapter wird meist als „USB-Seriell“, „CH340“ oder „CP2102“ im Auswahlfenster angezeigt.
-    Fehlt er dort, fehlt dem Computer der Treiber des Adapter-Chips (beim ESP32-CAM-MB oft CH340).</p>
+    <p class="klein">Der Knopf heißt je nach Sprache „Connect“ / „Install“ / „Verbinden“. Falls dein Browser
+    das nicht kann, sagt der Knopf das – nimm dann Chrome oder Edge auf einem Computer. Dein USB-Adapter
+    steht meist als „USB-Seriell“, „CH340“ oder „CP2102“ im Auswahlfenster; fehlt er, fehlt der Treiber
+    (beim ESP32-CAM-MB oft CH340).</p>
   </div>
-
-  <h2>2b. WLAN und Modus im Webflasher wählen</h2>
-  <p>Hier kannst du den WLAN-Namen, das Passwort und den Betriebsmodus schon beim Aufspielen einstellen – wie beim
-  ESPHome-Webflasher. Die Seite schickt alles nach dem Aufspielen über das USB-Kabel an die Kamera; die Handy-Einrichtung
-  mit <strong>Vogelhaus-Setup</strong> fällt dann weg. Danach erscheinen Knöpfe <strong>Dieses Gerät besuchen</strong>
-  (Einrichtungsseite unter der WLAN-Adresse der Kamera) und <strong>Live-Bild ansehen</strong> (3 Minuten lang, danach
-  schläft sie wieder). Das Live-Bild gibt es auch auf der Einrichtungsseite und im WLAN Vogelhaus-Setup unter
-  <code>http://192.168.4.1/live</code>.
-  Klappt nur in Chrome/Edge auf einem Computer.</p>
   <div class="box">
-    <label for="wslist">WLANs in der Nähe suchen</label>
+    <p><strong>Jetzt die Einrichtung mitgeben (empfohlen):</strong> WLAN, Server und Betriebsmodus schon hier
+    eintragen – dann ist die Handy-Einrichtung über <strong>Vogelhaus-Setup</strong> nicht nötig. Die Kamera
+    nimmt die Angaben über das USB-Kabel entgegen und ist danach 3 Minuten lang unter ihrer WLAN-Adresse
+    erreichbar (Knöpfe <strong>Dieses Gerät besuchen</strong> und <strong>Live-Bild ansehen</strong>).<br>
+    <strong>Alles leer lassen?</strong> Dann wird nur die Firmware aufgespielt – die Einrichtung machst du
+    später in Ruhe über das WLAN <strong>Vogelhaus-Setup</strong> (Schritt 4).</p>
+    <label for="wslist">WLANs in der Nähe suchen (Kamera muss dafür neu gestartet sein)</label>
     <div class="pwrow">
       <select id="wslist"><option value="">- noch nicht gesucht -</option></select>
       <button type="button" class="zweit" id="wscan">suchen</button>
     </div>
     <label for="ws">WLAN-Name (2,4 GHz!)</label>
-    <input id="ws" maxlength="32" autocomplete="off" spellcheck="false">
+    <input id="ws" maxlength="32" autocomplete="off" spellcheck="false" placeholder="optional – leer lassen heißt: später einrichten">
     <label for="wp">WLAN-Passwort</label>
     <div class="pwrow">
       <input id="wp" type="password" maxlength="64" autocomplete="off">
@@ -120,11 +119,9 @@
     </select>
     <label for="wmin">Minuten (bei Zeitauslöser; bei Bewegungsmelder = Kontrollfoto alle X Minuten, 0 = aus)</label>
     <input id="wmin" type="number" min="0" max="1440" value="5">
-    <button type="button" class="wsend" id="wbtn">WLAN und Modus an die Kamera senden</button>
-    <p id="wstatus" class="klein">So geht’s: Firmware aufspielen (Schritt 2), das Aufspiel-Fenster schließen,
-    <span class="pin">IO0–GND</span> entfernen und die Kamera neu starten. Dann „suchen“ drücken und im Fenster den
-    USB-Anschluss auswählen, WLAN und Modus eintragen und senden. Für „suchen“ muss die Kamera im Einrichtungsmodus
-    sein (WLAN Vogelhaus-Setup sichtbar).</p>
+    <button type="button" class="wsend" id="wbtn">Eingaben an die Kamera senden</button>
+    <p id="wstatus" class="klein">Ablauf: Firmware aufspielen (oben), Fenster schließen, <span class="pin">IO0–GND</span>
+    entfernen und die Kamera neu starten. Dann hier die Felder ausfüllen und senden.</p>
     <a id="wvisit" class="visit" target="_blank" rel="noopener" hidden>Dieses Gerät besuchen</a>
     <a id="wlive" class="visit" target="_blank" rel="noopener" hidden>Live-Bild ansehen</a>
   </div>
@@ -195,7 +192,8 @@
       var key = document.getElementById('wk').value;
       var modus = document.getElementById('wm').value;
       var min = document.getElementById('wmin').value;
-      if (!ssid) { wsStatus.textContent = 'Bitte den WLAN-Namen eintragen.'; return; }
+      if (!ssid) { wsStatus.textContent = 'Kein WLAN-Name eingetragen – es gibt nichts zu senden. Nur Firmware aufspielen? Dann musst du hier nichts tun und richtest die Kamera später über Vogelhaus-Setup ein.'; return; }
+      if (!url) { wsStatus.textContent = 'Bitte die Server-Adresse eintragen (z. B. https://dein-server.example).'; return; }
       if (!/^https?:\/\//.test(url)) { wsStatus.textContent = 'Die Server-Adresse muss mit http:// oder https:// anfangen.'; return; }
       if (!('serial' in navigator)) { wsStatus.textContent = 'Dieser Browser kann keine serielle Verbindung. Bitte Chrome oder Edge am Computer nehmen.'; return; }
       var port;
@@ -255,7 +253,7 @@
     });
   </script>
 
-  <h2>2c. Einstellungen später ändern</h2>
+  <h2>3. Einstellungen später ändern</h2>
   <p>Du musst nie neu aufspielen, um etwas zu ändern. Drück den Knopf und starte die Kamera kurz neu
   (Reset-Taste oder kurz vom Strom trennen) – dann öffnet sie ihre Einrichtungsseite (mit <strong>Live-Bild</strong>)
   für 3 Minuten unter ihrer WLAN-Adresse. Läuft die Kamera im Modus <strong>Bewegungserkennung per Kamera</strong>, ist die Seite sowieso
@@ -336,9 +334,9 @@
     });
   </script>
 
-  <h2>3. Fertig einrichten (WLAN-Seite)</h2>
+  <h2>4. Fertig einrichten (WLAN-Seite)</h2>
   <p>Das Programm enthält schon die Einrichtungsseite. Nach dem Aufspielen:</p>
-  <p class="klein">Gut zu wissen: Im normalen Betrieb hat die Kamera <strong>keine Webseite</strong> und ist unter ihrer WLAN-Adresse nicht dauerhaft erreichbar – sie macht ein Foto, schickt es an den Server und schläft wieder (im Modus Zeit/PIR); im Modus Bewegungserkennung bleibt sie wach, bietet aber auch dann keine Seite an. Nach dem Senden in Abschnitt 2b ist die Einrichtungsseite <strong>3 Minuten lang</strong> unter der gemeldeten Adresse erreichbar (Knopf „Dieses Gerät besuchen“). Sonst geht die Einrichtung über das WLAN <strong>Vogelhaus-Setup</strong> unter <code>http://192.168.4.1</code>. Ob WLAN und Upload klappen, siehst du daran, dass das Foto in der Galerie des Servers auftaucht.</p>
+  <p class="klein">Gut zu wissen: Im normalen Betrieb hat die Kamera <strong>keine Webseite</strong> und ist unter ihrer WLAN-Adresse nicht dauerhaft erreichbar – sie macht ein Foto, schickt es an den Server und schläft wieder (im Modus Zeit/PIR); im Modus Bewegungserkennung bleibt sie wach, bietet aber auch dann keine Seite an. Nach dem Senden in Schritt 2 ist die Einrichtungsseite <strong>3 Minuten lang</strong> unter der gemeldeten Adresse erreichbar (Knopf „Dieses Gerät besuchen“). Sonst geht die Einrichtung über das WLAN <strong>Vogelhaus-Setup</strong> unter <code>http://192.168.4.1</code>. Ob WLAN und Upload klappen, siehst du daran, dass das Foto in der Galerie des Servers auftaucht.</p>
   <ol>
     <li>Die Brücke <span class="pin">IO0–GND</span> entfernen und den ESP32-CAM neu starten (Reset drücken oder kurz vom Strom nehmen).</li>
     <li>Mit Handy oder Computer das WLAN <strong>Vogelhaus-Setup</strong> suchen und verbinden (es ist offen, ohne Passwort).</li>

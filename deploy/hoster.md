@@ -29,7 +29,7 @@ geben dir eine HTTPS-Adresse.
    Alternativ geht jeder andere passende Anbieter (z. B. Authentik, Keycloak).
    Redirect-URI im Anbieter: `https://<deine-app-adresse>/auth/callback`.
    `AUTH_DEV=1` ist nur für lokale Tests gedacht, nie fürs Internet.
-6. **Kamera:** In der Einrichtung (`Vogelhaus-Setup` oder Webflasher 2b) als
+6. **Kamera:** In der Einrichtung (`Vogelhaus-Setup` oder Webflasher Schritt 2) als
    Server-Adresse `https://<deine-app-adresse>` und als Geräteschlüssel den
    Wert von `DEVICE_TOKEN` eintragen.
 

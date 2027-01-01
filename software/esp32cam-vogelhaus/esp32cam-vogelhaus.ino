@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-10"
+#define FIRMWARE_VERSION "2026.12.31-11"
 
 // Wo die Kamera neue Firmware sucht. Beim Bauen ueber webflasher-bauen.sh
 // wird das automatisch auf die GitHub-Pages-Seite deines Repos gesetzt (oder
@@ -328,6 +328,28 @@ static void blitzVorbereiten() {
 
 static bool kameraBereit = false;
 
+// Kamera-Sensor ueber seinen PWDN-Pin stromlos setzen. Der ESP32-CAM schaltet
+// die Kamera im Tiefschlaf sonst nicht ab; nach vielen Schlafrunden bleibt der
+// Sensor manchmal haengen und meldet sich beim naechsten Start nicht mehr am
+// I2C-Bus (Fehler 0x106). Deshalb vor jedem Start einen kurzen Reset-Puls
+// geben und vor dem Schlafen den Sensor abschalten.
+static void kameraStromAus() {
+#if CAM_PIN_PWDN >= 0
+  pinMode(CAM_PIN_PWDN, OUTPUT);
+  digitalWrite(CAM_PIN_PWDN, HIGH);
+#endif
+}
+
+static void kameraStromPuls() {
+#if CAM_PIN_PWDN >= 0
+  pinMode(CAM_PIN_PWDN, OUTPUT);
+  digitalWrite(CAM_PIN_PWDN, HIGH);
+  delay(120);
+  digitalWrite(CAM_PIN_PWDN, LOW);
+  delay(120);
+#endif
+}
+
 bool kameraStarten() {
   if (kameraBereit) return true;
   camera_config_t config = {};
@@ -363,13 +385,19 @@ bool kameraStarten() {
     config.fb_location  = CAMERA_FB_IN_DRAM;
   }
 
-  esp_err_t err = esp_camera_init(&config);
-  if (err != ESP_OK) {
-    Serial.printf("Kamera startet nicht (Fehler 0x%x)\n", err);
-    return false;
+  for (int versuch = 1; versuch <= 3; versuch++) {
+    kameraStromPuls();
+    esp_err_t err = esp_camera_init(&config);
+    if (err == ESP_OK) {
+      kameraBereit = true;
+      if (versuch > 1) Serial.printf("Kamera laeuft (Versuch %d).\n", versuch);
+      return true;
+    }
+    Serial.printf("Kamera-Start fehlgeschlagen (Versuch %d/3, Fehler 0x%x)\n", versuch, err);
+    esp_camera_deinit();
+    delay(300);
   }
-  kameraBereit = true;
-  return true;
+  return false;
 }
 
 bool wlanVerbinden() {
@@ -636,6 +664,7 @@ void schlafenLegen() {
     esp_sleep_enable_timer_wakeup(12ULL * 3600ULL * 1000000ULL);
     Serial.println("Zusaetzlich wecke ich mich alle 12 Stunden fuer ein Kontrollfoto und Firmware-Update.");
   }
+  kameraStromAus();
   Serial.flush();
   delay(100);
   esp_deep_sleep_start();
@@ -1128,7 +1157,8 @@ void setup() {
   blitzVorbereiten();
 
   if (!kameraStarten()) {
-    Serial.println("Kamera kaputt oder falsch angeschlossen. Ich versuche es in 1 Minute nochmal.");
+    Serial.println("Kamera antwortet nicht. Ich schalte sie ab und versuche es in 1 Minute nochmal.");
+    kameraStromAus();
     esp_sleep_enable_timer_wakeup(60ULL * 1000000ULL);
     esp_deep_sleep_start();
   }
