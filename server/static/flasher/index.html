@@ -301,7 +301,12 @@
         wsStatus.textContent = 'Firmware ist drauf. Warte kurz auf den Neustart ...';
         await new Promise(function (r) { setTimeout(r, 800); });
         var ports = [];
-        try { ports = await navigator.serial.getPorts(); } catch (e) {}
+        try {
+          ports = await Promise.race([
+            navigator.serial.getPorts(),
+            new Promise(function (r) { setTimeout(function () { r([]); }, 2000); })
+          ]);
+        } catch (e) {}
         if (!ports || !ports.length) {
           wsStatus.textContent = 'Firmware ist drauf. Bitte IO0–GND entfernen, die Kamera neu starten und unten „Eingaben an die Kamera senden“ drücken (der USB-Anschluss muss einmal ausgewählt werden).';
           return;
