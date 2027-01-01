@@ -123,6 +123,7 @@
     <esp-web-install-button id="install" manifest="manifest.json">
       <button type="button" class="wsend" id="hauptbtn" slot="activate">Firmware aufspielen</button>
     </esp-web-install-button>
+    <p class="klein">Firmware-Version: <span id="fwVersion">wird geladen ...</span></p>
     <p id="wstatus" class="klein">Noch nichts gestartet.</p>
     <a id="wvisit" class="visit" target="_blank" rel="noopener" hidden>Dieses Gerät besuchen</a>
     <a id="wlive" class="visit" target="_blank" rel="noopener" hidden>Live-Bild ansehen</a>
@@ -526,6 +527,13 @@
 
     formularWiederherstellen();
     modusAnzeige();
+    fetch('manifest.json', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (m) {
+        var el = document.getElementById('fwVersion');
+        if (el && m && m.version) el.textContent = m.version;
+      })
+      .catch(function () {});
     new MutationObserver(function () {
       if (document.querySelector('ewt-install-dialog')) installPrueferStarten();
     }).observe(document.body, { childList: true });
