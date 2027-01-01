@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-14"
+#define FIRMWARE_VERSION "2026.12.31-15"
 // Version der seriellen Einstellungs-Schnittstelle; der Webflasher fragt sie
 // vor dem Senden mit "VH-INFO" ab und verweigert das Senden bei zu alter Firmware.
 #define VH_PROTOKOLL 2
@@ -1044,9 +1044,10 @@ static void portalRoutenEinrichten() {
 static void konfigurationsPortal() {
   Serial.println();
   Serial.println("=== Einrichtung: WLAN \"Vogelhaus-Setup\" oeffnen, dann http://192.168.4.1 ===");
-  WiFi.disconnect(true, false);
+  // Im AP-Modus kein WiFi.disconnect()/setSleep() mehr: beides hat auf frisch
+  // gestarteten ESP32-CAMs sporadisch einen StoreProhibited in der WiFi-Phy
+  // verursacht, bevor die Einrichtungsseite ueberhaupt laeuft.
   WiFi.mode(WIFI_AP_STA);
-  WiFi.setSleep(false);
   WiFi.softAP("Vogelhaus-Setup");
   delay(100);
   Serial.print("Einrichtungs-Adresse: http://");
