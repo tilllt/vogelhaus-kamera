@@ -167,6 +167,30 @@
       if (this.value) document.getElementById('ws').value = this.value;
     });
 
+    var SPEICHER_KEY = 'vogelhausFlasher';
+    var SPEICHER_FELDER = ['ws', 'wp', 'wu', 'wk', 'wm', 'wmin'];
+    function formularSpeichern() {
+      try {
+        var werte = {};
+        SPEICHER_FELDER.forEach(function (id) { werte[id] = document.getElementById(id).value; });
+        localStorage.setItem(SPEICHER_KEY, JSON.stringify(werte));
+      } catch (e) {}
+    }
+    function formularWiederherstellen() {
+      try {
+        var raw = localStorage.getItem(SPEICHER_KEY);
+        if (!raw) return;
+        var werte = JSON.parse(raw);
+        SPEICHER_FELDER.forEach(function (id) {
+          if (werte && typeof werte[id] === 'string') document.getElementById(id).value = werte[id];
+        });
+      } catch (e) {}
+    }
+    SPEICHER_FELDER.forEach(function (id) {
+      document.getElementById(id).addEventListener('input', formularSpeichern);
+      document.getElementById(id).addEventListener('change', formularSpeichern);
+    });
+
     function formularLesen() {
       var ssid = document.getElementById('ws').value.trim();
       var pass = document.getElementById('wp').value;
@@ -399,27 +423,31 @@
           d.dataset.vhBeobachtet = '1';
           d.addEventListener('closed', function () {
             if (installPruefer) { clearInterval(installPruefer); installPruefer = null; }
-            setTimeout(function () {
+            setTimeout(async function () {
               if (laeuft || autoErfolg || !flashGestartet) return;
               installVersuche++;
-              if (installVersuche > 1) return;
+              if (installVersuche > 2) return;
               var f = formularLesen();
-              if (f.zeilen) starteAutoUebertragung(f.zeilen);
+              if (!f.zeilen) return;
+              var ports = await getPortsMitTimeout();
+              if (!ports || !ports.length) {
+                statusText('Firmware ist drauf. Bitte den Hauptknopf im Modus „Nur Einstellungen senden“ drücken – der USB-Anschluss muss noch einmal ausgewählt werden.');
+                return;
+              }
+              starteAutoUebertragung(f.zeilen);
             }, 600);
           }, { once: true });
         }
         var text = (d.shadowRoot && d.shadowRoot.textContent) || '';
         if (!/(Installation complete|Installation abgeschlossen|Fertig)/i.test(text)) return;
-        clearInterval(installPruefer); installPruefer = null;
-        if (!flashGestartet || autoErfolg) return;
-        var f = formularLesen();
-        if (!f.zeilen) {
-          statusText('Firmware fertig aufgespielt. Keine WLAN-Angaben eingetragen – richte die Kamera über Vogelhaus-Setup ein (Schritt 4) oder trag Angaben ein und schalte auf „Nur Einstellungen senden“.');
-          dialogTextSetzen('Firmware ist drauf! Keine WLAN-Angaben eingetragen – Einrichtung über Vogelhaus-Setup oder Angaben auf der Seite eintragen.');
-          flashGestartet = false;
-          return;
+        // Erst anzeigen, dass die Firmware drauf ist. Die Übertragung selbst
+        // starten wir erst nach dem Schließen des Aufspiel-Fensters; solange
+        // das Fenster offen ist, hält esp-web-tools den Port noch fest.
+        if (!d.dataset.vhFertig) {
+          d.dataset.vhFertig = '1';
+          dialogTextSetzen('Firmware ist drauf! Jetzt IO0–GND entfernen, die Kamera neu starten und das Fenster schließen – die Einstellungen werden danach übertragen ...');
+          statusText('Firmware ist drauf. Bitte IO0–GND entfernen, die Kamera neu starten und das Aufspiel-Fenster schließen.');
         }
-        starteAutoUebertragung(f.zeilen);
       }, 500);
     }
 
@@ -496,6 +524,7 @@
       }
     });
 
+    formularWiederherstellen();
     modusAnzeige();
     new MutationObserver(function () {
       if (document.querySelector('ewt-install-dialog')) installPrueferStarten();
