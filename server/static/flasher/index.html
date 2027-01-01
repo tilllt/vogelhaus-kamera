@@ -80,9 +80,10 @@
   <h2>2. Aufspielen und WLAN mitgeben</h2>
   <p>Erst die Firmware aufspielen: auf <strong>Verbinden</strong> klicken, im Fenster den USB-Anschluss des
   ESP32-CAM aussuchen und warten, bis „Installation complete“ („Installiert“) dasteht. Danach das
-  Aufspiel-Fenster schließen, die Brücke <span class="pin">IO0–GND</span> entfernen und die Kamera neu starten.</p>
+  Aufspiel-Fenster schließen, die Brücke <span class="pin">IO0–GND</span> entfernen und die Kamera neu starten.
+  Die unten eingetragenen Angaben schickt die Seite dabei <strong>automatisch</strong> an die Kamera.</p>
   <div class="box">
-    <esp-web-install-button manifest="manifest.json"></esp-web-install-button>
+    <esp-web-install-button id="install" manifest="manifest.json"></esp-web-install-button>
     <p class="klein">Der Knopf heißt je nach Sprache „Connect“ / „Install“ / „Verbinden“. Falls dein Browser
     das nicht kann, sagt der Knopf das – nimm dann Chrome oder Edge auf einem Computer. Dein USB-Adapter
     steht meist als „USB-Seriell“, „CH340“ oder „CP2102“ im Auswahlfenster; fehlt er, fehlt der Treiber
@@ -90,9 +91,10 @@
   </div>
   <div class="box">
     <p><strong>Jetzt die Einrichtung mitgeben (empfohlen):</strong> WLAN, Server und Betriebsmodus schon hier
-    eintragen – dann ist die Handy-Einrichtung über <strong>Vogelhaus-Setup</strong> nicht nötig. Die Kamera
-    nimmt die Angaben über das USB-Kabel entgegen und ist danach 3 Minuten lang unter ihrer WLAN-Adresse
-    erreichbar (Knöpfe <strong>Dieses Gerät besuchen</strong> und <strong>Live-Bild ansehen</strong>).<br>
+    eintragen – dann ist die Handy-Einrichtung über <strong>Vogelhaus-Setup</strong> nicht nötig. Nach dem
+    Aufspielen überträgt die Seite die Angaben automatisch, sobald die Kamera neu gestartet ist. Danach ist
+    sie 3 Minuten lang unter ihrer WLAN-Adresse erreichbar (Knöpfe <strong>Dieses Gerät besuchen</strong>
+    und <strong>Live-Bild ansehen</strong>).<br>
     <strong>Alles leer lassen?</strong> Dann wird nur die Firmware aufgespielt – die Einrichtung machst du
     später in Ruhe über das WLAN <strong>Vogelhaus-Setup</strong> (Schritt 4).</p>
     <label for="wslist">WLANs in der Nähe suchen (Kamera muss dafür neu gestartet sein)</label>
@@ -120,8 +122,10 @@
     <label for="wmin">Minuten (bei Zeitauslöser; bei Bewegungsmelder = Kontrollfoto alle X Minuten, 0 = aus)</label>
     <input id="wmin" type="number" min="0" max="1440" value="5">
     <button type="button" class="wsend" id="wbtn">Eingaben an die Kamera senden</button>
-    <p id="wstatus" class="klein">Ablauf: Firmware aufspielen (oben), Fenster schließen, <span class="pin">IO0–GND</span>
-    entfernen und die Kamera neu starten. Dann hier die Felder ausfüllen und senden.</p>
+    <p id="wstatus" class="klein">Ablauf: Felder ausfüllen, oben Firmware aufspielen, Fenster schließen,
+    <span class="pin">IO0–GND</span> entfernen und die Kamera neu starten – die Übertragung startet automatisch.
+    Der Knopf unten ist für den Fall, dass du die Kamera später noch einmal neu startest und die Angaben
+    erneut senden willst.</p>
     <a id="wvisit" class="visit" target="_blank" rel="noopener" hidden>Dieses Gerät besuchen</a>
     <a id="wlive" class="visit" target="_blank" rel="noopener" hidden>Live-Bild ansehen</a>
   </div>
@@ -251,6 +255,151 @@
         try { if (port) await port.close(); } catch (e2) {}
       }
     });
+
+    // Nach dem Aufspielen: Angaben automatisch an die Kamera schicken, sobald
+    // der Nutzer die Kamera neu gestartet hat. Dazu wird der bereits erlaubte
+    // USB-Anschluss (aus dem Aufspiel-Vorgang) fortlaufend beschrieben, bis die
+    // Kamera "VH-OK" und ihre WLAN-Adresse meldet.
+    function formularZeilen() {
+      var ssid = document.getElementById('ws').value.trim();
+      var pass = document.getElementById('wp').value;
+      var url = document.getElementById('wu').value.trim();
+      var key = document.getElementById('wk').value;
+      var modus = document.getElementById('wm').value;
+      var min = document.getElementById('wmin').value;
+      if (!ssid && !url) return { leer: true };
+      if (!ssid) return { fehler: 'Bitte den WLAN-Namen eintragen (der Server allein reicht nicht).' };
+      if (!url) return { fehler: 'Bitte die Server-Adresse eintragen.' };
+      if (!/^https?:\/\//.test(url)) return { fehler: 'Die Server-Adresse muss mit http:// oder https:// anfangen.' };
+      var zeilen = ['VH-SSID ' + ssid, 'VH-PASS ' + pass, 'VH-URL ' + url];
+      if (key) zeilen.push('VH-KEY ' + key);
+      zeilen.push('VH-MODUS ' + modus, 'VH-MIN ' + min, 'VH-SET');
+      return { zeilen: zeilen };
+    }
+
+    var autoLaeuft = false;
+
+    function autoButtonsZeigen(ip) {
+      wsVisit.href = 'http://' + ip + '/';
+      wsVisit.textContent = 'Dieses Gerät besuchen (http://' + ip + '/)';
+      wsVisit.hidden = false;
+      wsLive.href = 'http://' + ip + '/live';
+      wsLive.hidden = false;
+    }
+
+    async function starteAutoUebertragung(zeilen) {
+      if (!('serial' in navigator)) {
+        wsStatus.textContent = 'Firmware ist drauf. Dieser Browser kann die Angaben nicht automatisch übertragen. Bitte in Chrome/Edge öffnen oder die Kamera über Vogelhaus-Setup einrichten.';
+        return;
+      }
+      autoLaeuft = true;
+      var wbtn = document.getElementById('wbtn');
+      wbtn.disabled = true;
+      wsVisit.hidden = true; wsLive.hidden = true;
+      var port = null, writer = null, reader = null, stop = false;
+      try {
+        wsStatus.textContent = 'Firmware ist drauf. Warte kurz auf den Neustart ...';
+        await new Promise(function (r) { setTimeout(r, 800); });
+        var ports = [];
+        try { ports = await navigator.serial.getPorts(); } catch (e) {}
+        if (!ports || !ports.length) {
+          wsStatus.textContent = 'Firmware ist drauf. Bitte IO0–GND entfernen, die Kamera neu starten und unten „Eingaben an die Kamera senden“ drücken (der USB-Anschluss muss einmal ausgewählt werden).';
+          return;
+        }
+        port = ports[ports.length - 1];
+        if (!port.readable && !port.writable) {
+          try { await port.open({ baudRate: 115200 }); } catch (e) {}
+          if (!port.readable && !port.writable) {
+            await new Promise(function (r) { setTimeout(r, 600); });
+            try { if (!port.readable && !port.writable) await port.open({ baudRate: 115200 }); } catch (e2) {}
+          }
+        }
+        if (!port.readable || !port.writable) {
+          wsStatus.textContent = 'Firmware ist drauf, aber der USB-Anschluss ließ sich nicht wieder öffnen. Bitte IO0–GND entfernen, die Kamera neu starten und unten „Eingaben an die Kamera senden“ drücken.';
+          return;
+        }
+        wsStatus.textContent = 'Firmware ist drauf. Jetzt IO0–GND entfernen und die Kamera neu starten – die WLAN-Daten werden automatisch übertragen ...';
+        writer = port.writable.getWriter();
+        reader = port.readable.getReader();
+        var dec = new TextDecoder();
+        var enc = new TextEncoder();
+        var antwort = '', ok = false, err = false, ip = '';
+        var lesen = (async function () {
+          while (!stop) {
+            var r = await reader.read();
+            if (r.done) break;
+            antwort += dec.decode(r.value, { stream: true });
+            if (!ok && antwort.indexOf('VH-ERR') >= 0) { err = true; break; }
+            if (!ok && antwort.indexOf('VH-OK') >= 0) { ok = true; }
+            if (ok) {
+              var m = antwort.match(/VH-IP ([0-9.]+)/);
+              if (m) { ip = m[1]; break; }
+            }
+          }
+        })();
+        var ende = Date.now() + 90000;
+        while (!ok && !err && Date.now() < ende) {
+          try { await writer.write(enc.encode(zeilen.join('\n') + '\n')); } catch (e) {}
+          var wartenBis = Date.now() + 1500;
+          while (!ok && !err && Date.now() < wartenBis) {
+            await new Promise(function (r) { setTimeout(r, 100); });
+          }
+        }
+        if (ok && !ip) {
+          var ipBis = Date.now() + 30000;
+          while (!ip && Date.now() < ipBis) {
+            var m2 = antwort.match(/VH-IP ([0-9.]+)/);
+            if (m2) { ip = m2[1]; break; }
+            await new Promise(function (r) { setTimeout(r, 250); });
+          }
+        }
+        stop = true;
+        try { await reader.cancel(); } catch (e) {}
+        try { reader.releaseLock(); } catch (e) {}
+        reader = null;
+        try { writer.releaseLock(); } catch (e) {}
+        writer = null;
+        try { await port.close(); } catch (e) {}
+        port = null;
+        if (ok) {
+          if (ip) {
+            wsStatus.textContent = 'Gespeichert! Die Kamera ist jetzt für 3 Minuten unter http://' + ip + '/ erreichbar und verbindet sich mit dem WLAN.';
+            autoButtonsZeigen(ip);
+          } else {
+            wsStatus.textContent = 'Gespeichert! Die Kamera verbindet sich mit dem WLAN (Adresse wurde nicht gemeldet – WLAN/2,4 GHz prüfen oder „Dieses Gerät besuchen“ versuchen).';
+          }
+        } else if (err) {
+          wsStatus.textContent = 'Die Kamera hat die Eingaben nicht angenommen. Bitte WLAN-Name, Passwort und Server-Adresse prüfen und unten manuell senden.';
+        } else {
+          wsStatus.textContent = 'Keine Antwort von der Kamera. Bitte IO0–GND entfernen, die Kamera neu starten und unten „Eingaben an die Kamera senden“ drücken.';
+        }
+      } catch (e) {
+        wsStatus.textContent = 'Automatische Übertragung nicht möglich (' + (e && e.message ? e.message : e) + '). Bitte Kamera neu starten und unten „Eingaben an die Kamera senden“ drücken.';
+      } finally {
+        stop = true;
+        try { if (reader) reader.releaseLock(); } catch (e) {}
+        try { if (writer) writer.releaseLock(); } catch (e) {}
+        try { if (port && (port.readable || port.writable)) await port.close(); } catch (e) {}
+        autoLaeuft = false;
+        wbtn.disabled = false;
+      }
+    }
+
+    document.getElementById('install').addEventListener('state-changed', function (ev) {
+      var st = ev.detail && ev.detail.state;
+      if (st !== 'finished' || autoLaeuft) return;
+      var f = formularZeilen();
+      if (f.leer) {
+        wsStatus.textContent = 'Firmware fertig aufgespielt. Keine WLAN-Angaben eingetragen – du kannst die Kamera jetzt über Vogelhaus-Setup einrichten (Schritt 4) oder oben Angaben eintragen und unten senden.';
+        return;
+      }
+      if (f.fehler) {
+        wsStatus.textContent = 'Firmware fertig aufgespielt. ' + f.fehler;
+        return;
+      }
+      starteAutoUebertragung(f.zeilen);
+    });
+
   </script>
 
   <h2>3. Einstellungen später ändern</h2>

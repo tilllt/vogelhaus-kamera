@@ -84,11 +84,7 @@ persistenter Speicher. Ein eigener kleiner VPS mit
   Das gespeicherte WLAN ist in der Liste vorausgewählt (sonst im Hand-Feld),
   „Passwort anzeigen“ macht das Getippte sichtbar, und klappt die Verbindung
   mit dem gespeicherten WLAN nicht, nennt die Seite es oben noch einmal.
-  Im Webflasher ist das der Standard in Schritt 2 (Felder leer lassen = nur Firmware aufspielen, Einrichtung später über Vogelhaus-Setup): Die Seite kann WLAN-Name, Passwort, Server-Adresse,
-  Geräteschlüssel, Auslöser-Modus und Minuten nach dem Aufspielen per
-  USB-Serie an die Kamera schicken (`VH-SCAN` liefert die WLAN-Liste,
-  `VH-SSID`/`VH-PASS`/`VH-URL`/`VH-KEY`/`VH-MODUS`/`VH-MIN`/`VH-SET`
-  speichern, Antwort `VH-OK`). Danach meldet die Kamera ihre WLAN-Adresse
+  Im Webflasher ist das der Standard in Schritt 2 (Felder leer lassen = nur Firmware aufspielen, Einrichtung später über Vogelhaus-Setup): Die Seite schickt WLAN-Name, Passwort, Server-Adresse, Geräteschlüssel, Auslöser-Modus und Minuten nach dem Aufspielen automatisch per USB-Serie an die Kamera, sobald sie neu gestartet ist; ein Knopf im selben Schritt erneut sendet sie auch manuell (`VH-SCAN` liefert die WLAN-Liste, `VH-SSID`/`VH-PASS`/`VH-URL`/`VH-KEY`/`VH-MODUS`/`VH-MIN`/`VH-SET` speichern, Antwort `VH-OK`). Danach meldet die Kamera ihre WLAN-Adresse
   (`VH-IP`) und bleibt 3 Minuten lang konfigurierbar („Dieses Gerät
   besuchen“). Später öffnet Webflasher-Schritt 3 die Konfiguration
   erneut (Serialbefehl `VH-KONFIG`, beim Start 2 s abgehört; dann wieder
