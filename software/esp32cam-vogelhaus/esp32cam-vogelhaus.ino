@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-15"
+#define FIRMWARE_VERSION "2026.12.31-16"
 // Version der seriellen Einstellungs-Schnittstelle; der Webflasher fragt sie
 // vor dem Senden mit "VH-INFO" ab und verweigert das Senden bei zu alter Firmware.
 #define VH_PROTOKOLL 2
@@ -165,12 +165,15 @@ static bool einstellungenSpeichern() {
     Serial.println("Speicher nicht erreichbar.");
     return false;
   }
+  // putString() meldet 0 Bytes bei leeren Werten. Leere Angaben sind aber
+  // vollkommen okay (z. B. kein Geraeteschluessel), deshalb nur dann
+  // als Fehler werten, wenn ein nicht-leerer Wert nicht geschrieben wurde.
   bool ok = true;
-  ok = ok && p.putString("ssid", einst.wlanName) > 0;
-  ok = ok && p.putString("pass", einst.wlanPasswort) > 0;
-  ok = ok && p.putString("url", einst.empfaenger) > 0;
-  ok = ok && p.putString("haus", einst.haus) > 0;
-  ok = ok && p.putString("key", einst.schluessel) > 0;
+  ok = ok && (einst.wlanName.length() == 0 || p.putString("ssid", einst.wlanName) > 0);
+  ok = ok && (einst.wlanPasswort.length() == 0 || p.putString("pass", einst.wlanPasswort) > 0);
+  ok = ok && (einst.empfaenger.length() == 0 || p.putString("url", einst.empfaenger) > 0);
+  ok = ok && (einst.haus.length() == 0 || p.putString("haus", einst.haus) > 0);
+  ok = ok && (einst.schluessel.length() == 0 || p.putString("key", einst.schluessel) > 0);
   ok = ok && p.putUChar("modus", einst.modus) > 0;
   ok = ok && p.putUShort("min", einst.intervall) > 0;
   p.end();
