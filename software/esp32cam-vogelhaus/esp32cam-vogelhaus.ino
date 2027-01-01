@@ -45,7 +45,7 @@
 
 // Firmware-Version fuer OTA. Bei jeder neuen Firmware hier hochzaehlen
 // (z. B. ...-4); webflasher-bauen.sh schreibt sie mit in latest.json.
-#define FIRMWARE_VERSION "2026.12.31-17"
+#define FIRMWARE_VERSION "2026.12.31-18"
 // Version der seriellen Einstellungs-Schnittstelle; der Webflasher fragt sie
 // vor dem Senden mit "VH-INFO" ab und verweigert das Senden bei zu alter Firmware.
 #define VH_PROTOKOLL 2
@@ -386,15 +386,21 @@ bool kameraStarten() {
   config.xclk_freq_hz = 20000000;
   config.pixel_format = PIXFORMAT_JPEG;
   config.jpeg_quality = FOTO_QUALITAET;
-  config.fb_count     = 1;
-  config.grab_mode    = CAMERA_GRAB_LATEST;
+  config.jpeg_buffer_size = 0;
 
+  // Genau wie in der offiziellen ESP32-CAM-Referenz (CameraWebServer):
+  // mit PSRAM zwei Frame-Buffer und das neueste Bild nehmen, ohne PSRAM
+  // nur einen Buffer und auf ein neues Bild warten.
   if (psramFound()) {
     config.frame_size   = FRAMESIZE_SVGA;   // 800 x 600 Pixel
     config.fb_location  = CAMERA_FB_IN_PSRAM;
+    config.fb_count     = 2;
+    config.grab_mode    = CAMERA_GRAB_LATEST;
   } else {
     config.frame_size   = FRAMESIZE_VGA;    // 640 x 480 Pixel
     config.fb_location  = CAMERA_FB_IN_DRAM;
+    config.fb_count     = 1;
+    config.grab_mode    = CAMERA_GRAB_WHEN_EMPTY;
   }
 
   for (int versuch = 1; versuch <= 3; versuch++) {
